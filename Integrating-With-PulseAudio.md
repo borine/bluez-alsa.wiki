@@ -157,3 +157,28 @@ do
 	esac
 done  <&$FD
 ```
+
+If you are running PulseAudio within your desktop session and using systemd, then the above script (or your own improved service) can be launched whenever you log in to the desktop by enabling it as a systemd user service.
+
+For example, if you install the above script as **/usr/local/bin/bluepulse.bash**, create the following file:
+
+**~/.config/systemd/user/bluepulse.service**
+```
+[Unit]
+Description=Bluealsa PulseAudio Integration
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/bluepulse.bash
+
+[Install]
+WantedBy=default.target
+```
+Then enable it to start at login with:
+```
+systemctl --user enable bluepulse.service
+```
+You can also start it with
+```
+systemctl --user start bluepulse.service
+```
