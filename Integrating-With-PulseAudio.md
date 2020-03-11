@@ -30,10 +30,10 @@ pulseaudio --kill
 ```
 ## Adding Bluealsa Devices as PulseAudio Sinks / Sources
 
-It is recommended to allow PulseAudio to perform a crny necessary audio format conversions internally, and not to use the alsa-lib "plug" or other alsa plugins. This is especially important if you have libasound version 1.1.2 or 1.1.3 which will otherwise cause the PulseAudio deamon to deadlock. A simple way to achieve this is to create a file **21-bluealsa-raw.conf** in the appropriate alsa config directory
+It is recommended to allow PulseAudio to perform any necessary audio format conversions internally, and not to use the alsa-lib "plug" or other alsa plugins. This is especially important if you have libasound version 1.1.2 or 1.1.3 which will otherwise cause the PulseAudio daemon to deadlock. A simple way to achieve this is to create a file **21-bluealsa-raw.conf** in the appropriate alsa config directory
 
-- **/usr/local/share/alsa/alsa.conf.d/21-bluealsa-raw.conf**
-- **/etc/alsa/conf.d/21-bluealsa-raw.conf**
+- **/usr/local/share/alsa/alsa.conf.d/21-bluealsa-raw.conf** ( alsa-lib version <= 1.1.6 )
+- **/etc/alsa/conf.d/21-bluealsa-raw.conf** ( alsa-lib version >= 1.1.7 )
 
 Put the following into that file:
 ```
@@ -87,12 +87,17 @@ To set the graphical display description, type:
 pacmd update-sink-proplist MyFriendlyName device.description="My Friendly Description"
 ```
 
-PulseAudio will remove the device when it is disconnected. To forcibly remove the device fro PulseAudio, type
+To remove the device from PulseAudio, type
 ```
 pactl unload-module $MODULE
 ```
 
-The procedure for a capture (source) device is the same, except to use `pactl load-module module-alsa-source`.
+The procedure for a capture (source) device is the same, except to use 'source' in place of 'sink' in the commands:
+```
+MODULE=$(pactl load-module module-alsa-source device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' source_name=MyFriendlyName)
+
+pacmd update-source-proplist MyFriendlyName device.description="My Friendly Description"
+```
 
 ## Automating The Addition Of Bluetooth Devices to PulseAudio
 
