@@ -2,17 +2,24 @@
 
 PulseAudio (https://www.freedesktop.org/wiki/Software/PulseAudio/) is the de-facto Linux standard audio server, particularly for desktop installations. Many linux distributions' desktops require PulseAudio in order to provide full functionality.
 
-PulseAudio has its own bluetooth audio implementation which is sufficient in many common usage scenarios. However, it does not support the range of bluetooth codecs and other features that are offered by Bluealsa. Therefore it is sometimes desirable to have installed both Bluealsa (for all bluetooth audio capabilities) and PulseAudio (for desktop integration, audio stream routing, etc, etc). Unfortunately, Bluez allows only one service to register as provider of a bluetooth profile. Therefore, it is necessary to disable the PulseAudio bluetooth modules in order to use Pulseaudio in combination with Bluealsa.
+PulseAudio has its own bluetooth audio implementation which is sufficient in many common usage scenarios. However, it does not support the range of bluetooth codecs and other features that are offered by Bluealsa. Therefore it is sometimes desirable to have installed both Bluealsa (for all bluetooth audio capabilities) and PulseAudio (for desktop integration, audio stream routing, etc, etc).
+ 
+Using these two services in the chain of audio processing results in a high latency. Not so high that it is an issue for music player applications, but high enough that video applications will find it difficult to synchronize sound to video. Therefore this is not a universal solution, but may be useful in some circumstances.
+
+Unfortunately, Bluez allows only one service to register as provider of a bluetooth profile. Therefore, it is necessary to disable the PulseAudio bluetooth modules in order to use Pulseaudio in combination with Bluealsa.
 
 ## Preparing PulseAudio for use with Bluealsa
 
+There are three ways to disable the PulseAudio bluetooth modules.
+
+1. Uninstall the module packages
 Many distributions deliver the PulseAudio bluetooth modules as separate packages, and so for these the simplest solution is to uninstall those packages. For example, on Ubuntu
 ```
 sudo apt purge pulseaudio-module-bluetooth
 ```
 
+2. Remove the modules from the PulseAudio configuration
 If the modules cannot be uninstalled, then they can still be disabled in the PulseAudio global configuration. This is achieved by editing the file **/etc/pulse/default.pa** to comment out the bluetooth module entries as shown here:
-
 ```
 ### Automatically load driver modules for Bluetooth hardware
 #.ifexists module-bluetooth-policy.so
@@ -23,11 +30,18 @@ If the modules cannot be uninstalled, then they can still be disabled in the Pul
 #load-module module-bluetooth-discover
 #.endif
 ```
-
 Restart the PulseAudio service to read the new configuration. On most desktop systems this service is configured to automatically restart, so it is sufficient to type:
 ```
 pulseaudio --kill
 ```
+
+3. Unload the PulseAudio bluetooth modules at runtime
+It is possible to temporarily remove the modules at runtime with the commands:
+```
+pactl unload-module module-bluetooth-policy
+pactl unload-module module-bluetooth-discover
+```
+
 ## Adding Bluealsa Devices as PulseAudio Sinks / Sources
 
 It is recommended to allow PulseAudio to perform any necessary audio format conversions internally, and not to use the alsa-lib "plug" or other alsa plugins. This is especially important if you have libasound version 1.1.2 or 1.1.3 which will otherwise cause the PulseAudio daemon to deadlock. A simple way to achieve this is to create a file **21-bluealsa-raw.conf** in the appropriate alsa config directory
