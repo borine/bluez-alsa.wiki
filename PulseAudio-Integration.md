@@ -104,12 +104,10 @@ pactl unload-module $MODULE
 
 The procedure for a capture (source) device is the same, except to use 'source' in place of 'sink' in the commands:
 ```
-MODULE=$(pactl load-module module-alsa-source device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' source_name=MyFriendlyName)
-
-pacmd update-source-proplist MyFriendlyName device.description="My Friendly Description"
+MODULE=$(pactl load-module module-alsa-source device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' source_name=MyFriendlyName) source_properties='device.description="My Friendly Description"'
 ```
 
-## Automating The Addition Of Bluetooth Devices to PulseAudio
+## Automating The Addition Of Bluealsa Devices to PulseAudio
 
 It is possible to automate the above procedure by running a service that listens for D-Bus PCMAdded events from bluealsa and invokes the above commands in response.
 
