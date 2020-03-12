@@ -94,11 +94,7 @@ The way to add a device is to use the `pactl` or `pacmd` utilities. In order to 
 
 To load a playback (sink) device, set its internal name (used by command line tools such as `pactl` and `pacmd`), and record its allocated module index, type:
 ```
-MODULE=$(pactl load-module module-alsa-sink device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' sink_name=MyFriendlyName)
-```
-To set the graphical display description, type:
-```
-pacmd update-sink-proplist MyFriendlyName device.description="My Friendly Description"
+MODULE=$(pactl load-module module-alsa-sink device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' sink_name=MyFriendlyName) sink_properties='device.description="My Friendly Description"'
 ```
 
 To remove the device from PulseAudio, type
@@ -128,7 +124,9 @@ declare -A modules
 
 # get device alias from Bluez
 get_alias() {
-	alias=$(dbus-send --print-reply=literal --system --dest=org.bluez /org/bluez/hci0/dev_$1 org.freedesktop.DBus.Properties.Get string:"org.bluez.Device1" string:"Alias")
+	alias=$(dbus-send --print-reply=literal --system --dest=org.bluez \
+	    /org/bluez/hci0/dev_$1 \
+	    org.freedesktop.DBus.Properties.Get string:"org.bluez.Device1" string:"Alias")
 	echo ${alias#   variant}
 }
 
@@ -142,12 +140,11 @@ add_device() {
 	description="Bluetooth: $alias ($profile)"
 
 	module_id=$(pactl load-module module-alsa-$mode \
-	    device="bluealsa_raw:DEV=$address,PROFILE=$profile" ${mode}_name=$name)
+	    device="bluealsa_raw:DEV=$address,PROFILE=$profile" \
+	    ${mode}_name=$name \
+	    sink_properties="device.description='$description'")
 
-	if [[ -n "$module_id" ]] ; then
-		modules[$name]=$module_id
-		pacmd update-${mode}-proplist "$name" "device.description='$description'"
-	fi
+	[[ -n "$module_id" ]] && modules[$name]=$module_id
 }
 
 # remove a device from PulseAudio
