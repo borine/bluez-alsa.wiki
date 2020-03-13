@@ -141,6 +141,7 @@ get_alias() {
 add_device() {
 	alias="$(get_alias $1)"
 	device="bluealsa_raw:DEV=${1//_/:},PROFILE=$2"
+	mode=$3
 	name=bluealsa.$3.$1.$2
 	description="Bluetooth:\ ${alias// /\\ }\ ($2)"
  
