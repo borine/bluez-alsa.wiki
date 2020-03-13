@@ -139,14 +139,12 @@ get_alias() {
 
 # add a device to PulseAudio
 add_device() {
-	address=${1//_/:}
 	alias="$(get_alias $1)"
-	profile=$2
-	mode=$3
-	name=bluealsa.${mode}.${address}.${profile}
-	description="Bluetooth:\ ${alias// /\\ }\ ($profile)"
-
-	module_id=$(pactl load-module module-alsa-$mode device="bluealsa_raw:DEV=$address,PROFILE=$profile" ${mode}_name=$name ${mode}_properties="device.description='$description'")
+	device="bluealsa_raw:DEV=${1//_/:},PROFILE=$2"
+	name=bluealsa.$3.$1.$2
+	description="Bluetooth:\ ${alias// /\\ }\ ($2)"
+ 
+	module_id=$(pactl load-module module-alsa-$mode device="'$device'" ${mode}_name="'$name'" ${mode}_properties="device.description='$description'")
 
 	[[ -n "$module_id" ]] && modules[$name]=$module_id
 }
@@ -234,7 +232,7 @@ get_devices() {
 add_initial_devices() {
 	readarray -t devices < <(get_devices)
 	for device in "${devices[@]}" ; do
-		add_device "$device"
+		add_device $device
 	done
 }
 
@@ -305,7 +303,7 @@ exec {FD}<>$PIPE
 rm $PIPE
 
 # make sure the pipeline is shut down if this script interrupted
-trap "kill %1; exec {FD}>&-; handle_service_stopped_event; exit 1" INT TERM
+trap "kill %1; exec {FD}>&-; handle_service_stopped_event; exit 0" INT TERM
 
 # start dbus monitor in background
 gdbus monitor --system --dest org.bluealsa >&$FD &
