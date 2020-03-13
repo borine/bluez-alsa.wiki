@@ -49,7 +49,7 @@ pactl unload-module module-bluetooth-discover
 
 It is recommended to allow PulseAudio to perform any necessary audio format conversions internally, and not to use the alsa-lib "plug" or other alsa plugins. This is especially important if you have libasound version 1.1.2 or 1.1.3 which will otherwise cause the PulseAudio daemon to deadlock. A simple way to achieve this is to create a file **21-bluealsa-raw.conf** in the appropriate alsa config directory
 
-- **/usr/local/share/alsa/alsa.conf.d/21-bluealsa-raw.conf** ( alsa-lib version <= 1.1.6 )
+- **/usr/share/alsa/alsa.conf.d/21-bluealsa-raw.conf** ( alsa-lib version <= 1.1.6 )
 - **/etc/alsa/conf.d/21-bluealsa-raw.conf** ( alsa-lib version >= 1.1.7 )
 
 Put the following into that file:
@@ -91,6 +91,8 @@ pcm.bluealsa_raw {
 	delay $DELAY
 }
 ```
+Download the file: [21-bluealsa-raw.conf](files/PulseAudio-Integration/21-bluealsa-raw.conf)
+
 Each bluetooth device that you wish to use with PulseAudio needs to be added individually as a sink, source, or both as appropriate. If you wish to use both A2DP and SCO profiles for a single device, then they too will need to be added individually.
 
 The way to add a device is to use the `pactl` utility. In order to later remove a device, it is helpful to make a note of the module index allocated to it. The utility `pactl` returns that index on successful completion. It is also helpful to give the device a user-friendly name for use in the description displayed in graphical tools such as `pavucontrol` or other desktop sound control applications/widgets.
@@ -101,7 +103,7 @@ To load a playback (sink) device, set its internal name (used by command line to
 ```
 MODULE=$(pactl load-module module-alsa-sink device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' sink_name=MyFriendlyName sink_properties='device.description="My\ Friendly\ Description"')
 ```
-(Note the need to escape space characters with a backslosh in the description field)
+(Note the use of "bluealsa_raw" as defined above in the device field, and the need to escape space characters with a backslash in the description field)
 
 
 To remove the device from PulseAudio, type
@@ -116,10 +118,10 @@ MODULE=$(pactl load-module module-alsa-source device='bluealsa_raw:DEV=XX:XX:XX:
 
 ## Automating The Addition Of Bluealsa Devices to PulseAudio
 
-It is possible to automate the above procedure by running a service that listens for D-Bus PCMAdded events from bluealsa and invokes the above commands in response.
+It is possible to automate the above procedure by running a service that listens for D-Bus PCMAdded and PCMRemoved events from bluealsa and invokes the above commands in response.
 
 This script is a simple example to demonstrate how that might be done:
-> Temprorary note - the script will not work with current master branch until the version number is incremented above 2.1.0 as the d-bus API has changed since 2.1.0 was released. See below for edit required for current master.
+> Temporary note - the script will not work with current master branch until the version number is incremented above 2.1.0 as the d-bus API has changed since 2.1.0 was released. See below for edit required for current master.
 
 ```
 #!/bin/bash
@@ -327,6 +329,8 @@ do
 	esac
 done  <&$FD
 ```
+Download the file: [bluepulse.bash](files/PulseAudio-Integration/bluepulse.bash)
+
 As a temporary hack for use with current master, edit the bluealsa version check from:
 ```
 case "$bluealsa_version" in
@@ -357,6 +361,8 @@ Restart=on-failure
 [Install]
 WantedBy=pulseaudio.service
 ```
+Download the file: [bluepulse.service](files/PulseAudio-Integration/bluepulse.service)
+
 Each user that wishes to use this service can then enable it to start at login with:
 ```
 systemctl --user enable bluepulse.service
