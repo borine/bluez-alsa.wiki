@@ -26,7 +26,7 @@ add_device() {
 
 # remove a device from PulseAudio
 remove_device() {
-	name=bluealsa.$3.${1//_/:}.$2
+	name=bluealsa.$3.$1.$2
 	module_id=${modules[$name]}
 	if [[ -n "$module_id" ]] ; then
 		pactl unload-module $module_id 2>/dev/null
