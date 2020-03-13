@@ -93,12 +93,16 @@ pcm.bluealsa_raw {
 ```
 Each bluetooth device that you wish to use with PulseAudio needs to be added individually as a sink, source, or both as appropriate. If you wish to use both A2DP and SCO profiles for a single device, then they too will need to be added individually.
 
-The way to add a device is to use the `pactl` or `pacmd` utilities. In order to later remove a device, it is helpful to make a note of the module index allocated to it. The utility `pactl` returns that index on successful completion; for that reason it is the preferred way to load the device. It is also helpful to give the device a user-friendly name both for use by command-line tools and in the description displayed in graphical tools such as `pavucontrol` or other desktop sound control applications/widgets.
+The way to add a device is to use the `pactl` utility. In order to later remove a device, it is helpful to make a note of the module index allocated to it. The utility `pactl` returns that index on successful completion. It is also helpful to give the device a user-friendly name for use in the description displayed in graphical tools such as `pavucontrol` or other desktop sound control applications/widgets.
 
-To load a playback (sink) device, set its internal name (used by command line tools such as `pactl` and `pacmd`), and record its allocated module index, type:
+The device must first be connected before adding to PulseAudio. 
+
+To load a playback (sink) device, set its internal name (used by command line tools such as `pactl` and `pacmd`), set its user-friendly description, and record its allocated module index, type:
 ```
-MODULE=$(pactl load-module module-alsa-sink device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' sink_name=MyFriendlyName) sink_properties='device.description="My Friendly Description"'
+MODULE=$(pactl load-module module-alsa-sink device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' sink_name=MyFriendlyName sink_properties='device.description="My\ Friendly\ Description"')
 ```
+(Note the need to escape space characters with a backslosh in the description field)
+
 
 To remove the device from PulseAudio, type
 ```
@@ -107,7 +111,7 @@ pactl unload-module $MODULE
 
 The procedure for a capture (source) device is the same, except to use 'source' in place of 'sink' in the commands:
 ```
-MODULE=$(pactl load-module module-alsa-source device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' source_name=MyFriendlyName) source_properties='device.description="My Friendly Description"'
+MODULE=$(pactl load-module module-alsa-source device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' source_name=MyFriendlyName source_properties='device.description="My\ Friendly\ Description"')
 ```
 
 ## Automating The Addition Of Bluealsa Devices to PulseAudio
@@ -353,7 +357,7 @@ Restart=on-failure
 [Install]
 WantedBy=pulseaudio.service
 ```
-Each user that wishes to use this service cab then enable it to start at login with:
+Each user that wishes to use this service can then enable it to start at login with:
 ```
 systemctl --user enable bluepulse.service
 ```
