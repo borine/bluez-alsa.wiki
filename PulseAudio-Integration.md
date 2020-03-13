@@ -91,7 +91,7 @@ pcm.bluealsa_raw {
 	delay $DELAY
 }
 ```
-Download the file: [21-bluealsa-raw.conf](files/PulseAudio-Integration/21-bluealsa-raw.conf)
+> **Download the file: [21-bluealsa-raw.conf](files/PulseAudio-Integration/21-bluealsa-raw.conf)**
 
 Each bluetooth device that you wish to use with PulseAudio needs to be added individually as a sink, source, or both as appropriate. If you wish to use both A2DP and SCO profiles for a single device, then they too will need to be added individually.
 
@@ -328,7 +328,7 @@ do
 	esac
 done  <&$FD
 ```
-Download the file: [bluepulse.bash](files/PulseAudio-Integration/bluepulse.bash)
+> **Download the file: [bluepulse.bash](files/PulseAudio-Integration/bluepulse.bash)**
 
 As a temporary hack for use with current master, edit the bluealsa version check from:
 ```
@@ -360,7 +360,7 @@ Restart=on-failure
 [Install]
 WantedBy=pulseaudio.service
 ```
-Download the file: [bluepulse.service](files/PulseAudio-Integration/bluepulse.service)
+> **Download the file: [bluepulse.service](files/PulseAudio-Integration/bluepulse.service)**
 
 Each user that wishes to use this service can then enable it to start at login with:
 ```
