@@ -335,9 +335,9 @@ case "$bluealsa_version" in
 ```
 If you are running PulseAudio within your desktop session and using systemd, then the above script (or your own improved service) can be launched whenever you log in to the desktop by enabling it as a systemd user service.
 
-For example, if you install the above script as **/usr/local/bin/bluepulse.bash**, create the following file:
+For example, if you install the above script as **/usr/local/bin/bluepulse.bash**, save the following systemd service file as:
 
-**~/.config/systemd/user/bluepulse.service**
+**/usr/local/lib/systemd/user/bluepulse.service**
 ```
 [Unit]
 Description=Bluealsa PulseAudio Integration
@@ -353,11 +353,9 @@ Restart=on-failure
 [Install]
 WantedBy=pulseaudio.service
 ```
-Then enable it to start at login with:
+Each user that wishes to use this service cab then enable it to start at login with:
 ```
 systemctl --user enable bluepulse.service
 ```
-You can also start it with
-```
-systemctl --user start bluepulse.service
-```
+Systemd will now start the bluepulse service for that user whenever pulseaudio is started, and stop it when pulseaudio stops. 
+
