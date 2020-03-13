@@ -134,23 +134,17 @@ add_device() {
 	alias="$(get_alias $1)"
 	profile=$2
 	mode=$3
-	name=${alias// /_}_${profile}_${mode}
-	description="Bluetooth: $alias ($profile)"
+	name=bluealsa.${mode}.${address}.${profile}
+	description="Bluetooth:\ ${alias// /\\ }\ ($profile)"
 
-	module_id=$(pactl load-module module-alsa-$mode \
-	    device="bluealsa_raw:DEV=$address,PROFILE=$profile" \
-	    ${mode}_name=$name \
-	    sink_properties="device.description='$description'")
+	module_id=$(pactl load-module module-alsa-$mode device="bluealsa_raw:DEV=$address,PROFILE=$profile" ${mode}_name=$name ${mode}_properties="device.description='$description'")
 
 	[[ -n "$module_id" ]] && modules[$name]=$module_id
 }
 
 # remove a device from PulseAudio
 remove_device() {
-	alias="$(get_alias $1)"
-	profile=$2
-	mode=$3
-	name=${alias// /_}_${profile}_${mode}
+	name=bluealsa.$3.${1//_/:}.$2
 	module_id=${modules[$name]}
 	if [[ -n "$module_id" ]] ; then
 		pactl unload-module $module_id 2>/dev/null
@@ -162,29 +156,67 @@ remove_device() {
 get_devices() {
 	dbus-send --print-reply --system --dest=org.bluealsa \
 		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | awk '
+		addr && profile && mode {
+			printf("%s %s %s\n", addr, profile, mode)
+			addr = ""
+			profile = ""
+			mode = ""
+		}
 		!/variant/ && /object path/ {
-			match($0, /dev_([[:xdigit:]_]+)\/(a2dp|sco)/, arr)
-			addr = arr[1]
-			profile = arr[2]
+			match($0, /dev_([[:xdigit:]_]+)\/(a2dp|sco|hfp|hsp)/, arr)
+			if (RSTART > 0) {
+				addr = arr[1]
+				profile = arr[2]
+				if (substr($0, length($0) - length(profile) + 1) == profile)
+					reverse_mode = 1
+				else
+					profile = ""
+				next
+			}
+			addr = ""
+		}
+		addr && /string "Mode/ {
+			m = 1
 			next
 		}
-		/string "Modes"/ {
-			m = 1
+		addr && /string "Transport"/ {
+			t = 1
 			next
 		}
 		m && /string/ {
 			sub(/^.*string /,"")
 			gsub("\"","")
-			if ($0 == "source")
-				mode = "sink"
-			else
-				mode = "source"
-			fi
-			printf("%s %s %s\n", addr, profile, mode)
+			mode = $0
+			if (reverse_mode) {
+				if ($0 == "source") {
+					mode = "sink"
+				}
+				else {
+					mode = "source"
+				}
+			}
+			next
+		}
+		m && /)/ {
+			m = 0
 			next
 		}
 		m && /]/ {
 			m = 0
+			next
+		}
+		t && /A2DP/ {
+			profile = "a2dp"
+			t = 0
+			next
+		}
+		t && /HFP|HSP/ {
+			profile = "sco"
+			t = 0
+			next
+		}
+		t && /)/ {
+			t = 0
 			next
 		}
 	'
@@ -193,14 +225,15 @@ get_devices() {
 add_initial_devices() {
 	readarray -t devices < <(get_devices)
 	for device in "${devices[@]}" ; do
-		add_device $device
+		add_device "$device"
 	done
 }
 
 # bluealsa changed its d-bus api after version 2.1.0
 bluealsa_version=$(bluealsa --version)
 case "$bluealsa_version" in
-	0.*|1.*|2.0.*|2.1*)
+#	0.*|1.*|2.0.*|2.1*)
+	0.*|1.*|2.0.*)
 	handle_add_event() {
 		args=( $(echo "$1" | sed -ne "s#.*/dev_\([^/]*\)/\([^'][^']*\)'.*'Modes': <\[\([^]]*\)\].*#\1 \2 \3#p") )
 		addr="${args[0]}"
@@ -263,8 +296,7 @@ exec {FD}<>$PIPE
 rm $PIPE
 
 # make sure the pipeline is shut down if this script interrupted
-trap "kill %1; exec {FD}>&-; trap - EXIT; exit 1" INT
-trap "kill %1; exec {FD}>&-" EXIT
+trap "kill %1; exec {FD}>&-; handle_service_stopped_event; exit 1" INT TERM
 
 # start dbus monitor in background
 gdbus monitor --system --dest org.bluealsa >&$FD &
@@ -287,7 +319,6 @@ do
 			;;
 	esac
 done  <&$FD
-
 ```
 As a temporary hack for use with current master, edit the bluealsa version check from:
 ```
