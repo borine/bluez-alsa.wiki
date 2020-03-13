@@ -13,12 +13,14 @@ Unfortunately, Bluez allows only one service to register as provider of a blueto
 There are three ways to disable the PulseAudio bluetooth modules.
 
 1. Uninstall the module packages
+
 Many distributions deliver the PulseAudio bluetooth modules as separate packages, and so for these the simplest solution is to uninstall those packages. For example, on Ubuntu
 ```
 sudo apt purge pulseaudio-module-bluetooth
 ```
 
 2. Remove the modules from the PulseAudio configuration
+
 If the modules cannot be uninstalled, then they can still be disabled in the PulseAudio global configuration. This is achieved by editing the file **/etc/pulse/default.pa** to comment out the bluetooth module entries as shown here:
 ```
 ### Automatically load driver modules for Bluetooth hardware
@@ -36,6 +38,7 @@ pulseaudio --kill
 ```
 
 3. Unload the PulseAudio bluetooth modules at runtime
+
 It is possible to temporarily remove the modules at runtime with the commands:
 ```
 pactl unload-module module-bluetooth-policy
@@ -338,13 +341,17 @@ For example, if you install the above script as **/usr/local/bin/bluepulse.bash*
 ```
 [Unit]
 Description=Bluealsa PulseAudio Integration
+BindsTo=pulseaudio.service
+After=pulseaudio.service
 
 [Service]
 Type=simple
 ExecStart=/usr/local/bin/bluepulse.bash
+RestartSec=2
+Restart=on-failure
 
 [Install]
-WantedBy=default.target
+WantedBy=pulseaudio.service
 ```
 Then enable it to start at login with:
 ```
