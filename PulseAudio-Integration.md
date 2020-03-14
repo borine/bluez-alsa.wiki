@@ -159,12 +159,12 @@ add_device() {
 	mode=$3
 	name=bluealsa.$3.$1.$2
 	description="Bluetooth:\ ${alias// /\\ }\ ($2)"
- 
+
 	module_id=$(pactl load-module module-alsa-$mode device="'$device'" ${mode}_name="'$name'" ${mode}_properties="device.description='$description'")
 
 	if [[ -n "$module_id" ]] ; then
 		modules[$name]=$module_id
-		pacmd update_${mode}_proplist device.icon_name=bluetooth
+		pacmd update-${mode}-proplist $name device.icon_name=bluetooth
 	fi
 }
 
@@ -258,8 +258,7 @@ add_initial_devices() {
 # bluealsa changed its d-bus api after version 2.1.0
 bluealsa_version=$(bluealsa --version)
 case "$bluealsa_version" in
-#	0.*|1.*|2.0.*|2.1*)
-	0.*|1.*|2.0.*)
+	0.*|1.*|2.0.*|2.1*)
 	handle_add_event() {
 		args=( $(echo "$1" | sed -ne "s#.*/dev_\([^/]*\)/\([^'][^']*\)'.*'Modes': <\[\([^]]*\)\].*#\1 \2 \3#p") )
 		addr="${args[0]}"

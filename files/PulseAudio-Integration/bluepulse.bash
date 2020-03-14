@@ -21,7 +21,10 @@ add_device() {
 
 	module_id=$(pactl load-module module-alsa-$mode device="'$device'" ${mode}_name="'$name'" ${mode}_properties="device.description='$description'")
 
-	[[ -n "$module_id" ]] && modules[$name]=$module_id
+	if [[ -n "$module_id" ]] ; then
+		modules[$name]=$module_id
+		pacmd update-${mode}-proplist $name device.icon_name=bluetooth
+	fi
 }
 
 # remove a device from PulseAudio
