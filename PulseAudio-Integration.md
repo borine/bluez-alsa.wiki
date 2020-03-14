@@ -47,6 +47,8 @@ pactl unload-module module-bluetooth-discover
 
 ## Adding Bluealsa Devices as PulseAudio Sinks / Sources
 
+### 1. Define alsa pcm for bluealsa with no conversions
+
 It is recommended to allow PulseAudio to perform any necessary audio format conversions internally, and not to use the alsa-lib "plug" or other alsa plugins. This is especially important if you have libasound version 1.1.2 or 1.1.3 which will otherwise cause the PulseAudio daemon to deadlock. A simple way to achieve this is to create a file **21-bluealsa-raw.conf** in the appropriate alsa config directory
 
 - **/usr/share/alsa/alsa.conf.d/21-bluealsa-raw.conf** ( alsa-lib version <= 1.1.6 )
@@ -93,6 +95,8 @@ pcm.bluealsa_raw {
 ```
 > **Download the file: [21-bluealsa-raw.conf](files/PulseAudio-Integration/21-bluealsa-raw.conf)**
 
+### 2. Create sink and / or source objects
+
 Each bluetooth device that you wish to use with PulseAudio needs to be added individually as a sink, source, or both as appropriate. If you wish to use both A2DP and SCO profiles for a single device, then they too will need to be added individually.
 
 The way to add a device is to use the `pactl` utility. In order to later remove a device, it is helpful to make a note of the module index allocated to it. The utility `pactl` returns that index on successful completion. It is also helpful to give the device a user-friendly name for use in the description displayed in graphical tools such as `pavucontrol` or other desktop sound control applications/widgets.
@@ -116,7 +120,18 @@ The procedure for a capture (source) device is the same, except to use 'source' 
 MODULE=$(pactl load-module module-alsa-source device='bluealsa_raw:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp' source_name=MyFriendlyName source_properties='device.description="My\ Friendly\ Description"')
 ```
 
+### 3. Set an appropriate display icon
+
+It is also possible to set the display icon in the device properties - it will default to "alsa-card" but you may prefer to use "audio-speakers-bluetooth", "audio-headphones-bluetooth", "audio-headset-bluetooth", or maybe just "bluetooth".
+
+I could not get the load-module command to set more than one device property with PulseAudio version 11.1; but you can set the icon with a second command using the `pacmd` tool, for example:
+```
+pacmd update-sink-proplist MyFriendlyName device.icon_name=audio-headset-bluetooth
+```
+
 ## Automating The Addition Of Bluealsa Devices to PulseAudio
+
+### 1. Create D-Bus service
 
 It is possible to automate the above procedure by running a service that listens for D-Bus PCMAdded and PCMRemoved events from bluealsa and invokes the above commands in response.
 
@@ -147,7 +162,10 @@ add_device() {
  
 	module_id=$(pactl load-module module-alsa-$mode device="'$device'" ${mode}_name="'$name'" ${mode}_properties="device.description='$description'")
 
-	[[ -n "$module_id" ]] && modules[$name]=$module_id
+	if [[ -n "$module_id" ]] ; then
+		modules[$name]=$module_id
+		pacmd update_${mode}_proplist device.icon_name=bluetooth
+	fi
 }
 
 # remove a device from PulseAudio
@@ -340,6 +358,9 @@ to:
 case "$bluealsa_version" in
 	0.*|1.*|2.0.*)
 ```
+
+### 2. Run the D-Bus service whenever PulseAudio is running
+
 If you are running PulseAudio within your desktop session and using systemd, then the above script (or your own improved service) can be launched whenever you log in to the desktop by enabling it as a systemd user service.
 
 For example, if you install the above script as **/usr/local/bin/bluepulse.bash**, save the following systemd service file as:
