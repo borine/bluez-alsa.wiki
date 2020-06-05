@@ -512,7 +512,7 @@ done  <&$FD
 ```
 [Unit]
 Description=Bluealsa Dmix daemon
-Documentation=https://github.com/Arkq/bluez-alsa/wiki/dmix%3A---Using-a-bluealsa-device-with-multiple-applications
+Documentation=https://github.com/Arkq/bluez-alsa/wiki/Using-bluealsa-with-dmix
 After=bluealsa.service
 Wants=bluealsa.service
 ConditionPathExists=/proc/asound/Loopback
