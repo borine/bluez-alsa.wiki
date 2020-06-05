@@ -36,12 +36,14 @@ aplay -D plughw:Loopback,0 /usr/share/sounds/alsa/Front_Center.wav
 ``` 
 The source file is mono, S16_LE, sampled at 48000 Hz; the captured file will be stereo FLOAT_LE sampled at 8000Hz.
 
+[ Note that you will have to kill the arecord process after running the example above, because the Loopback will not close its output device when the input application disconnects. ]
+
 The Loopback device actually supports multiple "substreams": the previous examples used the default substream, number 0. The `snd-aloop` module produces 8 substreams by default, but that number can be varied if required by passed a parameter when the module is loaded.
 
 Each output substream is paired with the corresponding input substream. So, for example, `hw:Loopback,0,2` will output the stream that is being sent to `hw:Loopback,1,2`. As noted above, if the substream is not specified it defaults to 0.
 
 ### alsaloop
-The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connect two devices. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario setting the latency to 50 milliseconds would be:
+The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connect two devices. It is a standard alsa utility, along with aplay and arecord, and is included by most Linux distributions. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario setting the latency to 50 milliseconds would be:
 ```
 alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le -t 50000
 ```
@@ -52,39 +54,468 @@ Now an application that wishes to playback to the bluealsa device can do so as:
 aplay -D plughw:Loopback,0,0 music.wav
 ```
 
+For more information on alsaloop command line options, consult the man page
+```
+man alsaloop
+```
+
 ### dmix
-The final puzzle piece is `dmix`. By wrapping the Loopback input device as a dmix "slave", we can allow multiple applications to send audio the the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry.
+The final puzzle piece is `dmix`. By wrapping the Loopback input device as a dmix "slave", we can allow multiple applications to send audio the the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry. Possibly the simplest example is:
+```
+pcm.loopback0 {
+    type plug
+    slave {
+        pcm {
+            type dmix
+            ipc_key 1024
+            slave {
+                pcm {
+                    type hw
+                    card "Loopback"
+                    device 0
+                    subdevice 0
+                }
+            }
+        }
+    }
+}
+```
+That creates a PCM called "loopback0" which connects wraps `hw:Loopback,0,0`. If used in combination with the alsaloop example above, then the sound will play on the bluetooth device XX:XX:XX:XX:XX:XX. To use it, copy the above configuration entry to your .asoundrc file, then:
+
+0. load the snd-aloop module if not already done
+   `sudo modprobe snd-aloop`
+1. connect the bluetooth speaker
+2. run the alsaloop command
+   `alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le -t 50000`
+3. play the music
+   `aplay -D loopback0 music.wav`
  
-The official ALSA documentation for dmix can be found here: https://www.alsa-project.org/alsa-doc/alsa-lib/pcm_plugins.html
+The above example alsa configuration is very basic; for more information on the dmix plugin, and other official ALSA plugins, see here: https://www.alsa-project.org/alsa-doc/alsa-lib/pcm_plugins.html
 
 
 ## Limitations
-	- device disconnection
-	- complexity
+
+   - device disconnection
+   - complexity
 
 ## Automation
-	- writable config file
-		- suitable directories
-			- single user => .local/bluealsa/bmix.conf
-			- all users => /var/lib/bluealsa/bmix.conf
-	- 21-bmix.conf
-	- bmixd.bash
+
+### Objectives
+
+- monitor device connection / disconnection
+- launch instance of alsaloop for each new device connection
+- dynamically create an alsa pcm config for the appropriate loopback substream, using the same name as the control shown by amixer
+- remove the config entry and terminate alsaloop when the device disconnects
+- user should just see a PCM device called 'Jabra MOVE v2.3.0 - A2DP' that shows up using `aplay -L` and can be used as `aplay -D 'Jabra MOVE v2.3.0 - A2DP'`
+
+### Components
+
+- writable alsa config file
+   - suitable directories
+      - single user => .local/bmix/bmix.conf 
+      - all users => /var/lib/bmix/bmix.conf
+- 21-bmix.conf - static alsa config => /etc/alsa/conf.d/
+- bmixd.bash - script to monitor dbus manage alsaloop and generatre alsa config => /usr/local/bin/
+- bmix.conf - dbus config => /etc/d-bus/system.d/
+- bmix.service - systemd unit => /usr/local/lib/systemd/system/
+
+```
+pcm.bluealsa_raw {
+	@args [ SRV DEV PROFILE DELAY ]
+	@args.SRV {
+		type string
+		default {
+			@func refer
+			name defaults.bluealsa.service
+		}
+	}
+	@args.DEV {
+		type string
+		default {
+			@func refer
+			name defaults.bluealsa.device
+		}
+	}
+	@args.PROFILE {
+		type string
+		default {
+			@func refer
+			name defaults.bluealsa.profile
+		}
+	}
+	@args.DELAY {
+		type integer
+		default {
+			@func refer
+			name defaults.bluealsa.delay
+		}
+	}
+	type bluealsa
+	service $SRV
+	device $DEV
+	profile $PROFILE
+	delay $DELAY
+}
+
+defaults.bmix {
+	loop 0
+	channels 2
+	rate 48000
+	period 20000
+}
+
+pcm.bmix {
+	@args [ LOOP CHANNELS RATE PERIOD ]
+	@args.LOOP {
+		type integer
+		default {
+			@func refer
+			name defaults.bmix.loop
+		}
+	}
+	@args.CHANNELS {
+		type integer
+		default {
+			@func refer
+			name defaults.bmix.channels
+		}
+	}
+	@args.RATE {
+		type integer
+		default {
+			@func refer
+			name defaults.bmix.rate
+		}
+	}
+	@args.PERIOD {
+		type integer
+		default {
+			@func refer
+			name defaults.bmix.period
+		}
+	}
+	type plug
+	slave {
+		pcm {
+			type dmix
+			ipc_key 1024
+			ipc_perm 0660
+			ipc_gid audio
+			slave {
+				channels $CHANNELS
+				pcm {
+					type hw
+					card "Loopback"
+					device 0
+					subdevice $LOOP
+					format "s16_le"
+					rate $RATE
+				}
+				period_time $PERIOD
+			}
+		}
+	}
+	hint {
+		show {
+			@func refer
+			name defaults.namehint.basic
+		}
+		description "Bluetooth Audio - Mix Multiple Streams"
+	}
+}
+
+ctl.bmix {
+	@args [ SRV BAT ]
+	@args.SRV {
+		type string
+		default {
+			@func refer
+			name defaults.bluealsa.service
+		}
+	}
+	@args.BAT {
+		type string
+		default {
+			@func refer
+			name defaults.bluealsa.battery
+		}
+	}
+	type bluealsa
+	service $SRV
+	battery $BAT
+}
+
+</var/lib/bmix/bmix.conf>
+```
+```
+<!-- This configuration file specifies the required security policies
+     for bmix bluealsa helper daemon to work. -->
+
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+
+  <!-- ../system.conf have denied everything, so we just punch some holes -->
+
+  <policy user="bmix">
+    <allow send_destination="org.bluez"/>
+  </policy>
+
+</busconfig>
+```
+
+```
+#!/bin/bash
+
+latency=50000
+ALSALOOP="alsaloop -n"
+
+conffile="${BMIX_ALSA_CONF:-/var/lib/bluealsa/bmix.conf}"
+
+declare -A formats
+formats[8]=U8
+formats[32784]=S16_LE
+formats[32792]=S24_LE
+
+awk_parse_dbus_message='
+	/member=PCMAdded/   { added = 1; next; }
+	/member=PCMRemoved/ { removed = 1; next; }
+	/member=NameOwnerChanged/ { printf("ServiceStopped\n"); fflush(); next; }
+	!/variant/ && /object path/ {
+		match($0, /dev_([[:xdigit:]_]+)\/(a2dp|sco|hfp|hsp)(.*)/, arr)
+		if (RSTART > 0) {
+			brackets = 0
+			addr = arr[1]
+			profile = arr[2]
+			if (removed) {
+				if (profile ~ /hfp|hsp/)
+					profile = "SCO"
+				elif (profile ~ a2dp)
+					profile = "A2DP"
+				if (arr[3] ~ /source/)
+					printf("PCMRemoved %s %s %s\n", addr, profile, "source")
+				else if (arr[3] ~ /sink/)
+					printf("PCMRemoved %s %s %s\n", addr, profile, "sink")
+				else {
+					printf("PCMRemoved %s %s %s\n", addr, profile, "source")
+					printf("PCMRemoved %s %s %s\n", addr, profile, "sink")
+				}
+				fflush()
+				removed = 0
+				next
+			}
+			if (substr($0, length($0) - length(profile), length(profile)) == profile)
+				reverse_mode = 1
+			else
+				profile = ""
+			split("", modes)
+			format = ""
+			channels = ""
+			sampling = ""
+			next
+		}
+	}
+	/string "Transport"/ { t = 1; next; }
+	/string "Mode/       { m = 1; next; }
+	/string "Format"/    { f = 1; next; }
+	/string "Channels"/  { c = 1; next; }
+	/string "Sampling"/  { s = 1; next; }
+	t && /A2DP/    { profile = "A2DP"; t = 0; next; }
+	t && /HFP|HSP/ { profile = "SCO"; t = 0; next; }
+	m && /string/ {
+		sub(/^.*string /,"")
+		gsub("\"","")
+		if (reverse_mode) {
+			if ($0 == "source") {
+				modes[length(modes)] = "sink"
+			}
+			else {
+				modes[length(modes)] = "source"
+			}
+		}
+		else
+			modes[length(modes)] = $0
+		next
+	}
+	f && /uint16/ { format = $NF; f = 0; next; }
+	c && /byte/   { channels = $NF; c = 0; next; }
+	s && /uint32/ { sampling = $NF; s = 0; next; }
+	m && /)/ { m = 0; next; }
+	m && /]/ { m = 0; brackets--; next; }
+	t && /)/ { t = 0; next; }
+	f && /)/ { f = 0; next; }
+	c && /)/ { c = 0; next; }
+	s && /)/ { s = 0; next; }
+	/\[/ { brackets++; next; }
+	addr && /]/ && (--brackets == 0) {
+		if (addr && profile && length(modes) && format && channels && sampling) {
+			for (i in modes) {
+				if (added)
+					printf("PCMAdded ")
+				printf("%s %s %s %s %s %s\n", addr, profile, modes[i], format, channels, sampling)
+			}
+			fflush()
+			added = 0
+		}
+	}
+'
+
+declare -A pids
+declare -A loopbacks
+declare -A name
+
+get_loopback() {
+	substream=$(grep closed /proc/asound/Loopback/pcm1c/sub*/status | head -1)
+	substream=${substream%/status:closed}
+	echo ${substream#/proc/asound/Loopback/pcm1c/sub}
+}
+
+add_loop() {
+	# arg1 addr
+	# arg2 profile
+	# arg3 format
+	# arg4 channels
+	# arg5 sample rate
+	substream=$(get_loopback)
+	[[ -n "$substream" ]] || return 1
+	$ALSALOOP -f "$3" -c "$4" -r "$5" -C hw:Loopback,1,$substream -P bluealsa_raw:DEV="$1",PROFILE="$2" -t "$latency" >/dev/null 2>&1 &
+	pids["$1,$profile"]=$!
+	loopbacks["$1,$profile"]="$substream"
+}
+
+# get device alias from Bluez
+get_alias() {
+	alias=$(dbus-send --print-reply=literal --system --dest=org.bluez \
+	    /org/bluez/hci0/dev_$1 \
+	    org.freedesktop.DBus.Properties.Get string:"org.bluez.Device1" string:"Alias")
+	echo ${alias#   variant}
+}
+
+add_pcm() {
+	# arg1 addr (underscored)
+	# arg2 profile
+	# arg3 format
+	# arg4 channels
+	# arg5 sample rate
+	alias=$(get_alias "$1")
+	addr="${1//_/:}"
+	profile="$2"
+	format=${formats["$3"]}
+	channels="$4"
+	rate="$5"
+	name["${addr},$profile"]="${alias} - $profile"
+
+	add_loop "$addr" "$profile" "$format" "$channels" "$rate"
+
+	if [[ $? -eq 1 ]] ; then
+		echo "No Loopback devices available" >&2
+		return 1
+	fi
+
+	cat >> "$conffile" <<-EOF
+	pcm."$alias - $profile".type empty
+	pcm."$alias - $profile".slave.pcm "bmix:LOOP=${loopbacks["${addr},$profile"]},CHANNELS=${channels},RATE=${rate},PERIOD=$(($latency / 2))"
+	pcm."$alias - $profile".hint.show.@func refer
+	pcm."$alias - $profile".hint.show.name defaults.namehint.basic
+	pcm."$alias - $profile".hint.description "$alias ($profile) Bluetooth Audio Playback"
+	EOF
+}
+
+remove_pcm() {
+	#arg1 pcm id in name array
+	addr="${1//_/:}"
+	sed -i '/^pcm."'"${name["$1"]}"'/d' "$conffile"
+	kill "${pids["$1"]}" 2>/dev/null
+}
+
+# get list of connected devices
+get_devices() {
+	dbus-send --print-reply --system --dest=org.bluealsa \
+		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | gawk "$awk_parse_dbus_message"
+}
+
+handle_device_added_event() {
+echo handle_device_added_event "$@"
+	if [[ "$4" = sink ]] ; then
+		add_pcm "$2" "$3" "$5" "$6" "$7"
+	fi
+}
+
+handle_device_removed_event() {
+	if [[ "$4" = sink ]] ; then
+		shift
+		pcm="${1//_/:},$2"
+		remove_pcm "$pcm"
+	fi
+}
+
+add_initial_devices() {
+	readarray -t devices < <(get_devices)
+	for device in "${devices[@]}" ; do
+		if [[ "$device" = *" sink "* ]] ; then
+			device="${device//sink/}"
+			add_pcm $device
+		fi
+	done
+}
+
+# remove all pcms if bluealsa service terminates
+handle_service_stopped_event() {
+        for pcm in "${!name[@]}" ; do
+			remove_pcm "$pcm"
+        done
+}
+
+# delete all stale entries from alsa config file
+echo "# DO NOT EDIT - automatically managed by bmixd" > "$conffile"
+
+# create a temporary named pipe to communicate with dbus monitor
+PIPE=$(mktemp -u)
+mkfifo $PIPE
+# attach it to unused file descriptor FD
+exec {FD}<>$PIPE
+# unlink the named pipe
+rm $PIPE
+
+# make sure the pipeline is shut down if this script interrupted
+trap "kill %1; exec {FD}>&-; handle_service_stopped_event; exit 0" INT TERM
+
+# start dbus monitor in background
+dbus-monitor --system "type='signal',sender='org.bluealsa',interface='org.bluealsa.Manager1'" "sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.bluealsa',arg2=''" 2>/dev/null | gawk "$awk_parse_dbus_message" >&$FD &
+
+# load initial set of connected devices
+add_initial_devices
+
+# now listen for dbus signals
+while read 
+do
+	case "$REPLY" in
+		PCMAdded*)
+			handle_device_added_event $REPLY
+			;;
+		PCMRemoved*)
+			handle_device_removed_event $REPLY
+			;;
+		ServiceStopped*)
+			handle_service_stopped_event
+			;;
+	esac
+done  <&$FD
+```
 
 ```
 [Unit]
 Description=Bluealsa Dmix daemon
-Documentation=https://github.com/Arkq/bluez-alsa/wiki/Dmix
+Documentation=https://github.com/Arkq/bluez-alsa/wiki/dmix%3A---Using-a-bluealsa-device-with-multiple-applications
 After=bluealsa.service
 Wants=bluealsa.service
 ConditionPathExists=/proc/asound/Loopback
 
 [Service]
 Type=simple
-Environment=BMIX_ALSA_CONF=/var/lib/bluealsa/bmix.conf
-ExecStartPre=
+Environment=BMIX_ALSA_CONF=/var/lib/bmix/bmix.conf
 ExecStart=/usr/local/bin/bmixd.bash
 Restart=on-failure
-ProtectSystem=Strict
 User=bmix
 Group=audio
 
