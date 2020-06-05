@@ -80,14 +80,20 @@ pcm.loopback0 {
     }
 }
 ```
-That creates a PCM called "loopback0" which connects wraps `hw:Loopback,0,0`. If used in combination with the alsaloop example above, then the sound will play on the bluetooth device XX:XX:XX:XX:XX:XX. To use it, copy the above configuration entry to your .asoundrc file, then:
+That creates a PCM called "loopback0" which wraps `hw:Loopback,0,0`. If used in combination with the alsaloop example above, then the sound will play on the bluetooth device XX:XX:XX:XX:XX:XX. To use it, copy the above configuration entry to your .asoundrc file, then:
 
 0. load the snd-aloop module if not already done
+
    `sudo modprobe snd-aloop`
+
 1. connect the bluetooth speaker
+
 2. run the alsaloop command
+
    `alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le -t 50000`
+
 3. play the music
+
    `aplay -D loopback0 music.wav`
  
 The above example alsa configuration is very basic; for more information on the dmix plugin, and other official ALSA plugins, see here: https://www.alsa-project.org/alsa-doc/alsa-lib/pcm_plugins.html
@@ -106,7 +112,8 @@ The above example alsa configuration is very basic; for more information on the 
 - launch instance of alsaloop for each new device connection
 - dynamically create an alsa pcm config for the appropriate loopback substream, using the same name as the control shown by amixer
 - remove the config entry and terminate alsaloop when the device disconnects
-- user should just see a PCM device called 'Jabra MOVE v2.3.0 - A2DP' that shows up using `aplay -L` and can be used as `aplay -D 'Jabra MOVE v2.3.0 - A2DP'`
+- user should just see a PCM device called 'Jabra MOVE v2.3.0 - A2DP' that shows up using `aplay -L` and can be used as\
+  `aplay -D 'Jabra MOVE v2.3.0 - A2DP' music.wav`
 
 ### Components
 
@@ -115,7 +122,7 @@ The above example alsa configuration is very basic; for more information on the 
       - single user => .local/bmix/bmix.conf 
       - all users => /var/lib/bmix/bmix.conf
 - 21-bmix.conf - static alsa config => /etc/alsa/conf.d/
-- bmixd.bash - script to monitor dbus manage alsaloop and generatre alsa config => /usr/local/bin/
+- bmixd.bash - script to monitor dbus, manage alsaloop and generate alsa config => /usr/local/bin/
 - bmix.conf - dbus config => /etc/d-bus/system.d/
 - bmix.service - systemd unit => /usr/local/lib/systemd/system/
 
@@ -270,7 +277,7 @@ ctl.bmix {
 latency=50000
 ALSALOOP="alsaloop -n"
 
-conffile="${BMIX_ALSA_CONF:-/var/lib/bluealsa/bmix.conf}"
+conffile="${BMIX_ALSA_CONF:-/var/lib/bmix/bmix.conf}"
 
 declare -A formats
 formats[8]=U8
@@ -435,7 +442,6 @@ get_devices() {
 }
 
 handle_device_added_event() {
-echo handle_device_added_event "$@"
 	if [[ "$4" = sink ]] ; then
 		add_pcm "$2" "$3" "$5" "$6" "$7"
 	fi
@@ -467,7 +473,7 @@ handle_service_stopped_event() {
 }
 
 # delete all stale entries from alsa config file
-echo "# DO NOT EDIT - automatically managed by bmixd" > "$conffile"
+echo "# DO NOT DELETE, DO NOT EDIT - automatically managed by bmixd" > "$conffile"
 
 # create a temporary named pipe to communicate with dbus monitor
 PIPE=$(mktemp -u)
@@ -522,3 +528,28 @@ Group=audio
 [Install]
 WantedBy=bluetooth.target
 ```
+### Usage
+
+When running, the bmix daemon hides all the complexity of setting up the loopback. When a bluetooth playback device is connected, the system creates an ALSA pcm configuration for a dmix interface to the device. The name is generated using the same algorithm as bluealsa uses for the corresponding control device. So when a device called `Jabra MOVE v2.3.0` is connected using the a2dp profile, then `amixer -D bluealsa scontrols` will show:
+
+```
+Simple mixer control 'Jabra MOVE v2.3.0 - A2DP',0
+```
+
+and `aplay -L` will show
+```
+Jabra MOVE v2.3.0 - A2DP
+    Jabra MOVE v2.3.0 (A2DP) Bluetooth Audio Playback
+```
+
+Sending audio to the bluetooth device is then as simple as:
+```
+aplay -D 'Jabra MOVE v2.3.0 - A2DP' music.wav
+```
+Multiple programs can use the bluetooth speaker at the same time: no other setup by the user is necessary.
+
+Multiple bluetooth devices can be connected at the same time, and each will be given its own ALSA configuration entry with its own name.
+
+An important point to note regarding the behaviour of ALSA programs is that each process reads the ALSA configuration when it first opens an ALSA device, then by default caches this configuration. So changes to the ALSA configuration while the process is running are not detected. Some programs will flush the cache to refresh it when necessary, but most do not. For example, Chromium/Chrome creates a new process for each Tab. When a Tab is opened, it reads the current ALSA configuration, so will "see" the bluetooth devices connected at that time. It will not be aware of any bluetooth connections nor disconnections after that point. Different Tabs may see different devices.
+
+Also note that when a bluetooth device disconnects, this does not affect the dmix device that the applications are using. So they will continue to play audio even though there is no device there to render it. There does not appear to be any way to force the input Loopback device to close its stream when the output device is closed.
