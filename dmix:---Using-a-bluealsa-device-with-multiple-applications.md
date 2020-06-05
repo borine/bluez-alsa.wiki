@@ -41,11 +41,11 @@ The Loopback device actually supports multiple "substreams": the previous exampl
 Each output substream is paired with the corresponding input substream. So, for example, `hw:Loopback,0,2` will output the stream that is being sent to `hw:Loopback,1,2`. As noted above, if the substream is not specified it defaults to 0.
 
 ### alsaloop
-The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connect two devices. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario would be:
+The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connect two devices. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario setting the latency to 50 milliseconds would be:
 ```
-alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le
+alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le -t 50000
 ```
-If this is run before an application connects to the Loopback input device, the the Loopback will be configured as stereo S16_LE format witha sample rate of 48000Hz. This avoids any conversion by the bluealsa device.
+If this is run before an application connects to the Loopback input device, the the Loopback will be configured as stereo S16_LE format with a sample rate of 48000Hz. This avoids any conversion by the bluealsa device.
 
 Now an application that wishes to playback to the bluealsa device can do so as:
 ```
