@@ -1,5 +1,5 @@
 
-# Using Bluealsa with Dmix
+# dmix: Using a bluealsa device with multiple applications
 
 ## Introduction
 
