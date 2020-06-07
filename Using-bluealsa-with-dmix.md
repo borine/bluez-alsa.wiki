@@ -58,6 +58,13 @@ For more information on alsaloop command line options, consult the man page
 ```
 man alsaloop
 ```
+#### A note about latency and the bluealsa DELAY parameter
+
+alsaloop tries hard to achieve the target latency set with the ` -t ` parameter. It uses the delay values reported by the capture and playback devices to calculate its own internal settings dynamically. If it is set an impossible target this can lead to constant underruns, and sometimes alsaloop may fail completely.
+
+For this reason it is advisable to set the bluealsa DELAY parameter to 0 when using with alsaloop so that bluealsa understates, rather than overstating, the actual playback delay; with some devices it may even help to set a negative value (e.g. ` DELAY=-5000 `).
+
+If the latency is not important to your application (within reason) then use ` alsaloop -t 500000 `; if latency is an issue (e.g. with VLC etc) then try ` alsaloop -t 20000`, and increase the value if underruns occur.
 
 ### dmix
 The final puzzle piece is `dmix`. By wrapping the Loopback input device as a dmix "slave", we can allow multiple applications to send audio the the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry. Possibly the simplest example is:
