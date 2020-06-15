@@ -108,8 +108,11 @@ The above example alsa configuration is very basic; for more information on the 
 
 ## Limitations
 
-   - device disconnection
-   - complexity
+### Device disconnection
+
+When a bluetooth device is disconnected, it is normally expected that an application playing or capturing to it will be informed and respond appropriately. Unfortunately that is not the case with this solution. The Loopback devices remain active as long as the `snd-aloop` kernel module is loaded. So a playback application will continue to play, even though there is no speaker to render the sound; similarly a capture application will continue to record silence. There does not appear to be any workaround for this issue.
+
+### Complexity
 
 ## Automation
 
