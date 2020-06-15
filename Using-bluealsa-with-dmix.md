@@ -264,6 +264,7 @@ ctl.bmix {
 
 </var/lib/bmix/bmix.conf>
 ```
+
 ```
 <!-- This configuration file specifies the required security policies
      for bmix bluealsa helper daemon to work. -->
@@ -284,10 +285,24 @@ ctl.bmix {
 ```
 #!/bin/bash
 
-latency=50000
+# revision 0.1
+
+declare -A select_profile
+
+# select which profile types to use
+# either comment out lines with unwanted profile, or set value to "no"
+select_profile[A2DP]=yes
+select_profile[SCO]=yes
+
+# experiment with higher latency if you experience underruns/overruns
+latency="${BMIX_LATENCY:-50000}"
+
+# location of dynamic alsa configuration file
+conffile="${BMIX_ALSA_CONF:-/var/lib/bmix/bmix.conf}"
+
+
 ALSALOOP="alsaloop -n"
 
-conffile="${BMIX_ALSA_CONF:-/var/lib/bmix/bmix.conf}"
 
 declare -A formats
 formats[8]=U8
@@ -299,33 +314,29 @@ awk_parse_dbus_message='
 	/member=PCMRemoved/ { removed = 1; next; }
 	/member=NameOwnerChanged/ { printf("ServiceStopped\n"); fflush(); next; }
 	!/variant/ && /object path/ {
-		match($0, /dev_([[:xdigit:]_]+)\/(a2dp|sco|hfp|hsp)(.*)/, arr)
+		match($0, /dev_([[:xdigit:]_]+)\/(a2dp|hfp|hsp)(.*)/, arr)
 		if (RSTART > 0) {
 			brackets = 0
 			addr = arr[1]
-			profile = arr[2]
 			if (removed) {
-				if (profile ~ /hfp|hsp/)
+				if (arr[2] ~ /hfp|hsp/)
 					profile = "SCO"
-				elif (profile ~ a2dp)
+				else if (arr[2] ~ a2dp)
 					profile = "A2DP"
+				else
+					next
 				if (arr[3] ~ /source/)
 					printf("PCMRemoved %s %s %s\n", addr, profile, "source")
 				else if (arr[3] ~ /sink/)
 					printf("PCMRemoved %s %s %s\n", addr, profile, "sink")
-				else {
-					printf("PCMRemoved %s %s %s\n", addr, profile, "source")
-					printf("PCMRemoved %s %s %s\n", addr, profile, "sink")
-				}
+				else
+					next
 				fflush()
 				removed = 0
 				next
 			}
-			if (substr($0, length($0) - length(profile), length(profile)) == profile)
-				reverse_mode = 1
-			else
-				profile = ""
-			split("", modes)
+			profile = ""
+			mode = ""
 			format = ""
 			channels = ""
 			sampling = ""
@@ -342,35 +353,23 @@ awk_parse_dbus_message='
 	m && /string/ {
 		sub(/^.*string /,"")
 		gsub("\"","")
-		if (reverse_mode) {
-			if ($0 == "source") {
-				modes[length(modes)] = "sink"
-			}
-			else {
-				modes[length(modes)] = "source"
-			}
-		}
-		else
-			modes[length(modes)] = $0
+		mode = $0
 		next
 	}
 	f && /uint16/ { format = $NF; f = 0; next; }
 	c && /byte/   { channels = $NF; c = 0; next; }
 	s && /uint32/ { sampling = $NF; s = 0; next; }
 	m && /)/ { m = 0; next; }
-	m && /]/ { m = 0; brackets--; next; }
 	t && /)/ { t = 0; next; }
 	f && /)/ { f = 0; next; }
 	c && /)/ { c = 0; next; }
 	s && /)/ { s = 0; next; }
 	/\[/ { brackets++; next; }
 	addr && /]/ && (--brackets == 0) {
-		if (addr && profile && length(modes) && format && channels && sampling) {
-			for (i in modes) {
-				if (added)
-					printf("PCMAdded ")
-				printf("%s %s %s %s %s %s\n", addr, profile, modes[i], format, channels, sampling)
-			}
+		if (addr && profile && mode && format && channels && sampling) {
+			if (added)
+				printf("PCMAdded ")
+			printf("%s %s %s %s %s %s\n", addr, profile, mode, format, channels, sampling)
 			fflush()
 			added = 0
 		}
@@ -378,34 +377,82 @@ awk_parse_dbus_message='
 '
 
 declare -A pids
-declare -A loopbacks
+declare -A loops
 declare -A name
 
-get_loopback() {
-	substream=$(grep closed /proc/asound/Loopback/pcm1c/sub*/status | head -1)
-	substream=${substream%/status:closed}
-	echo ${substream#/proc/asound/Loopback/pcm1c/sub}
+
+declare -i num_loops first_loop
+num_loops=$(grep -c substream /proc/asound/Loopback/cable\#1)
+first_loop=0
+
+get_loop_by_devid() {
+	declare -n result=$1
+	declare devid="$2"
+	declare i
+	result=""
+	for i in "${!loops[@]}" ; do
+		if [[ "$i" = "$devid" ]] ; then
+			result=${loops[$i]}
+			break
+		fi
+	done
+	if [[ -z "$result" ]] ; then
+		declare -i next_loop=$((first_loop + ${#loops[@]}))
+		if [[ $next_loop -lt $num_loops ]] ; then
+			loops["$devid"]=$next_loop
+			result=$next_loop
+		fi
+	fi
 }
 
-add_loop() {
-	# arg1 addr
-	# arg2 profile
-	# arg3 format
+launch_alsaloop() {
+	# arg1 devid
+	# arg2 loop
+	# arg3 addr
+	# arg4 profile
+	# arg5 format
+	# arg6 channels
+	# arg7 sample rate
+	declare devid="$1" loop=$2 addr="$3" profile="$4" format="$5" channels=$6 rate=$7 pid
+
+	$ALSALOOP -f "$format" -c "$channels" -r "$rate" -C hw:Loopback,1,$loop -P bluealsa_raw:DEV="$addr",PROFILE="$profile" -t "$latency" >/dev/null 2>&1 &
+	pid=$!
+	sleep 1
+	if ! kill -0 $pid >/dev/null 2>&1; then
+		echo "failed to start alsaloop for $addr ($profile)" >&2
+		return 1
+	fi
+	pids["$devid"]=$pid
+}
+
+create_alsa_config() {
+	# arg1 device id 
+	# arg2 device alias
+	# arg3 profile
 	# arg4 channels
-	# arg5 sample rate
-	substream=$(get_loopback)
-	[[ -n "$substream" ]] || return 1
-	$ALSALOOP -f "$3" -c "$4" -r "$5" -C hw:Loopback,1,$substream -P bluealsa_raw:DEV="$1",PROFILE="$2" -t "$latency" >/dev/null 2>&1 &
-	pids["$1,$profile"]=$!
-	loopbacks["$1,$profile"]="$substream"
+	# arg5 rate
+	declare devid="$1" dev_alias="$2" profile="$3"
+	declare -i channels=$4 rate=$5
+	declare loop
+
+	cat >> "$conffile" <<-EOF
+	pcm."${name[$devid]}".type empty
+	pcm."${name[$devid]}".slave.pcm "bmix:LOOP=${loops[$devid]},CHANNELS=${channels},RATE=${rate},PERIOD=$(($latency / 2))"
+	pcm."${name[$devid]}".hint.show.@func refer
+	pcm."${name[$devid]}".hint.show.name defaults.namehint.basic
+	pcm."${name[$devid]}".hint.description "$dev_alias ($profile) Bluetooth Audio Playback"
+	EOF
 }
 
 # get device alias from Bluez
 get_alias() {
-	alias=$(dbus-send --print-reply=literal --system --dest=org.bluez \
-	    /org/bluez/hci0/dev_$1 \
+	# arg1 name of variable to store result
+	# arg2 addr (underscored)
+	declare -n result="$1"
+	result=$(dbus-send --print-reply=literal --system --dest=org.bluez \
+	    /org/bluez/hci0/dev_$2 \
 	    org.freedesktop.DBus.Properties.Get string:"org.bluez.Device1" string:"Alias")
-	echo ${alias#   variant}
+	result=${result#   variant       }
 }
 
 add_pcm() {
@@ -414,63 +461,56 @@ add_pcm() {
 	# arg3 format
 	# arg4 channels
 	# arg5 sample rate
-	alias=$(get_alias "$1")
-	addr="${1//_/:}"
-	profile="$2"
-	format=${formats["$3"]}
-	channels="$4"
-	rate="$5"
-	name["${addr},$profile"]="${alias} - $profile"
+	declare devid="$1,$2" profile="$2" format=${formats["$3"]} addr="${1//_/:}"
+	declare -i channels=$4 rate=$5
+	declare loop dev_alias
 
-	add_loop "$addr" "$profile" "$format" "$channels" "$rate"
+	get_alias dev_alias "$1"
+	[[ -n "$dev_alias" ]] || return 1
 
-	if [[ $? -eq 1 ]] ; then
-		echo "No Loopback devices available" >&2
+	get_loop_by_devid loop $devid
+
+	if [[ -z "$loop" ]] ; then
+		echo "No free Loopback substreams" >&2
 		return 1
 	fi
-
-	cat >> "$conffile" <<-EOF
-	pcm."$alias - $profile".type empty
-	pcm."$alias - $profile".slave.pcm "bmix:LOOP=${loopbacks["${addr},$profile"]},CHANNELS=${channels},RATE=${rate},PERIOD=$(($latency / 2))"
-	pcm."$alias - $profile".hint.show.@func refer
-	pcm."$alias - $profile".hint.show.name defaults.namehint.basic
-	pcm."$alias - $profile".hint.description "$alias ($profile) Bluetooth Audio Playback"
-	EOF
+	launch_alsaloop "$devid" "$loop" "$addr" "$profile" "$format" "$channels" "$rate" \
+	  || return 1
+	name["$devid"]="$dev_alias - $profile"
+	create_alsa_config "$devid" "$dev_alias" "$profile" "$channels" "$rate"
 }
 
 remove_pcm() {
-	#arg1 pcm id in name array
-	addr="${1//_/:}"
-	sed -i '/^pcm."'"${name["$1"]}"'/d' "$conffile"
-	kill "${pids["$1"]}" 2>/dev/null
+	#arg1 devid
+	declare devid="$1"
+	sed -i '/^pcm."'"${name["$devid"]}"'/d' "$conffile"
+	kill "${pids["$devid"]}" 2>/dev/null
 }
 
 # get list of connected devices
 get_devices() {
 	dbus-send --print-reply --system --dest=org.bluealsa \
-		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | gawk "$awk_parse_dbus_message"
+		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | gawk "$awk_parse_dbus_message" 
 }
 
 handle_device_added_event() {
-	if [[ "$4" = sink ]] ; then
+	if [[ "$4" = sink && "${select_profile["$3"]}" = yes ]] ; then
 		add_pcm "$2" "$3" "$5" "$6" "$7"
 	fi
 }
 
 handle_device_removed_event() {
 	if [[ "$4" = sink ]] ; then
-		shift
-		pcm="${1//_/:},$2"
-		remove_pcm "$pcm"
+		remove_pcm "$2,$3"
 	fi
 }
 
 add_initial_devices() {
 	readarray -t devices < <(get_devices)
 	for device in "${devices[@]}" ; do
-		if [[ "$device" = *" sink "* ]] ; then
-			device="${device//sink/}"
-			add_pcm $device
+		params=($device)
+		if [[ "${params[2]}" = sink && "${select_profile["${params[1]}"]}" = yes ]] ; then
+			add_pcm "${params[0]}" "${params[1]}" "${params[3]}" "${params[4]}" "${params[5]}"
 		fi
 	done
 }
@@ -516,8 +556,7 @@ do
 			handle_service_stopped_event
 			;;
 	esac
-done  <&$FD
-```
+done  <&$FD```
 
 ```
 [Unit]
