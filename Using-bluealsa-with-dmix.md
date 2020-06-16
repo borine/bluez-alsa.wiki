@@ -38,7 +38,9 @@ The source file is mono, S16_LE, sampled at 48000 Hz; the captured file will be 
 
 [ Note that you will have to kill the arecord process after running the example above, because the Loopback will not close its output device when the input application disconnects. ]
 
-The Loopback device actually supports multiple "substreams": the previous examples used the default substream, number 0. The `snd-aloop` module produces 8 substreams by default, but that number can be varied if required by passed a parameter when the module is loaded.
+The Loopback device actually supports multiple "substreams": the previous examples used the default substream, number 0. The `snd-aloop` module produces 8 substreams by default, which is the maximum supported, but that number can be reduced if required by passing a parameter when the module is loaded. For example use only 2 substreams, load the module as:
+
+`sudo modprobe snd-aloop pcm_substreams=2`
 
 Each output substream is paired with the corresponding input substream. So, for example, `hw:Loopback,0,2` will output the stream that is being sent to `hw:Loopback,1,2`. As noted above, if the substream is not specified it defaults to 0.
 
@@ -127,14 +129,36 @@ When a bluetooth device is disconnected, it is normally expected that an applica
 
 ### Components
 
-- writable alsa config file
-   - suitable directories
-      - single user => .local/bmix/bmix.conf 
-      - all users => /var/lib/bmix/bmix.conf
-- 21-bmix.conf - static alsa config => /etc/alsa/conf.d/
-- bmixd.bash - script to monitor dbus, manage alsaloop and generate alsa config => /usr/local/bin/
-- bmix.conf - dbus config => /etc/d-bus/system.d/
-- bmix.service - systemd unit => /usr/local/lib/systemd/system/
+- service account - for managing permissions
+- static alsa configuration file - pcm definitin templates
+- dynamic alsa configuration file - pcm definitions for dmix wrappers
+- d-bus configuration
+- daemon - script to monitor dbus, manage alsaloop and generate alsa config
+- systemd unit - for integration into system management
+- modules unit - loads the Loopback module at boot
+
+#### Service account
+
+To avoid the need to run any services as `root`, create a service account `bmix` specifically for use by the bmix system. This account should have its own group `bmix` for file ownership, and should also be a member of the `audio` group.
+
+Also create a data directory for use by this account:
+
+`drwxr-xr-x 2 bmix bmix 4096 Jun 15 18:41 /var/lib/bmix/`
+
+#### Static alsa configuration file
+
+To simplify the task of specifying the configuration of a dmix wrapper for bluealsa, and to guard against unnecessary audio format conversions, we install a file into the alsa configuration directory that defines parameterized pcm nodes. 
+
+For alsa versions 1.1.7 and later, this file should be saved as:
+
+`/etc/alsa/conf.d/21-bmix.conf`
+
+and for alsa versions 1.16 and earlier:
+
+`/usr/share/alsa/alsa.conf.d/21-bmix.conf`
+
+
+The contents of this file is :
 
 ```
 pcm.bluealsa_raw {
@@ -265,6 +289,24 @@ ctl.bmix {
 </var/lib/bmix/bmix.conf>
 ```
 
+This file should be owned by root, with permissions `644` (ie readable by all users, writable only by root)
+
+#### Dynamic alsa configuration file
+
+We also need an alsa configuration node for each specific bluetooth pcm that is connected. These entries will be added and removed as devices connect and disconnect, so the file needs to be edited by our system. This file is included by the static configuration file above, and so it _*must exist*_, even if empty, otherwise alsa applications will report a configuration error and fail.
+
+The file should be owned by `bmix`, and be readable by everyone:
+
+`-rw-r--r-- 1 bmix bmix 62 Jun 15 18:41 /var/lib/bmix/bmix.conf`
+
+Initially it can be empty, the bmix system will manage its contents.
+
+#### D-Bus configuration file
+
+The bmix daemon needs to exchange messages via d-bus to both `org.bluealsa` and `org.bluez`. Membership of the `audio` group permits the `org.bluealsa` communication, but to permit the `org.bluez` messages we create a new D-Bus configuration file, saved as:
+
+`/etc/dbus-1/systemd/bmix.conf`
+
 ```
 <!-- This configuration file specifies the required security policies
      for bmix bluealsa helper daemon to work. -->
@@ -281,6 +323,20 @@ ctl.bmix {
 
 </busconfig>
 ```
+
+D-Bus will need to re-load its configuration before this new policy will become effective. For systems using systemd, this can be achieved by:
+
+`sudo systemctl reload dbus.service`
+
+#### Daemon (monitor script)
+
+This script is the active component of the bmix system, it detects when a bluetooth audio device connects or disconnects, and in response manages the necessary `alsaloop` processes and edits the dynamic alsa configuration. It should be installed as:
+
+`/usr/local/bin/bmixd.bash`
+
+Ownership and permissions:
+
+`-rwxr-xr-x 1 root root 6067 Jun  4 16:49 /usr/local/bin/bmixd.bash`
 
 ```
 #!/bin/bash
@@ -559,6 +615,14 @@ do
 done  <&$FD
 ```
 
+The daemon should _*not*_ be run as root, as that might present a security risk. Run it as user "bmix" in group "audio" as described in the "Service account" section above.
+
+#### Systemd unit
+
+For systems using systemd, the bmix daemon can be managed by installing the following unit file as:
+
+`/usr/local/lib/systemd/system/bmix.service`
+
 ```
 [Unit]
 Description=Bluealsa Dmix daemon
@@ -578,6 +642,20 @@ Group=audio
 [Install]
 WantedBy=bluetooth.target
 ```
+
+This unit file will cause the bmix daemon to be started as part of the bluetooth system, but only if the snd-aloop Loopback module is loaded. The bmix daemon will be stopped when the bluetooth system is stopped.
+
+#### Modules unit
+
+For systems using systemd, it is possible to have the alsa Loopback module loaded at boot by installing the following file as:
+
+`/usr/local/lib/modules-load.d/snd_aloop.conf`
+
+```
+# load the alsa Loopback device at boot
+snd-aloop
+```
+
 ### Usage
 
 When running, the bmix daemon hides all the complexity of setting up the loopback. When a bluetooth playback device is connected, the system creates an ALSA pcm configuration for a dmix interface to the device. The name is generated using the same algorithm as bluealsa uses for the corresponding control device. So when a device called `Jabra MOVE v2.3.0` is connected using the a2dp profile, then `amixer -D bluealsa scontrols` will show:
