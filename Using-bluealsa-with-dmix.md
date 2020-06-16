@@ -114,25 +114,32 @@ The above example alsa configuration is very basic; for more information on the 
 
 When a bluetooth device is disconnected, it is normally expected that an application playing or capturing to it will be informed and respond appropriately. Unfortunately that is not the case with this solution. The Loopback devices remain active as long as the `snd-aloop` kernel module is loaded. So a playback application will continue to play, even though there is no speaker to render the sound; similarly a capture application will continue to record silence. There does not appear to be any workaround for this issue.
 
+### Maximum 8 pcms
+
+The alsa Loopback device imposes a maximum of 8 substreams, which in turn means that we can have a maximum of 8 pcm devices connected at any one time. Note that a bluetooth device that offers both A2DP and HFP/HSP profiles will appear as 2 distinct bluealsa pcms, so will use 2 Loopback substreams. In most situations, this limit is sufficient - (typically only one or two bluetooth playback devices will be in use at any one time). However, if paired devices auto-connect and there are many in the local bluetooth environment, then this limit can become a problem.
+
 ### Complexity
+
+This solution is complex; setting up the dmix wrapper requires writing alsa configuration entries and identifying the correct arguments with which to start alsaloop. If only one or two bluetooth playback devices are used, then it is feasible to write the alsa configuration into `~/.asoundrc` and to start alsaloop manually when required. But when multiple bluetooth playback devices are in use this becomes onerous and error-prone. It is possible to automate much of the setup, and one possible approach is described in the next section.
 
 ## Automation
 
+This section describes one possible method for automating the set-up of dmix wrappers for bluealsa pcms. We call this solution `bmix`. In order to guarantee that a Loopback substream is always allocated to the same bluealsa pcm, this solution places a hard limit of 8 playback pcms that can be configured.
+
 ### Objectives
 
-- monitor device connection / disconnection
-- launch instance of alsaloop for each new device connection
+- monitor bluetooth playback device connection and disconnection
+- launch an instance of alsaloop for each new device connection
 - dynamically create an alsa pcm config for the appropriate loopback substream, using the same name as the control shown by amixer
 - remove the config entry and terminate alsaloop when the device disconnects
-- user should just see a PCM device called 'Jabra MOVE v2.3.0 - A2DP' that shows up using `aplay -L` and can be used as\
-  `aplay -D 'Jabra MOVE v2.3.0 - A2DP' music.wav`
+- a particular device always uses the same Loopback substream so that applications that cache the alsa configuration are not confused when a device disconnects then re-connects.
 
 ### Components
 
 - service account - for managing permissions
-- static alsa configuration file - pcm definitin templates
+- static alsa configuration file - pcm definition templates
 - dynamic alsa configuration file - pcm definitions for dmix wrappers
-- d-bus configuration
+- dbus configuration
 - daemon - script to monitor dbus, manage alsaloop and generate alsa config
 - systemd unit - for integration into system management
 - modules unit - loads the Loopback module at boot
@@ -541,6 +548,7 @@ remove_pcm() {
 	declare devid="$1"
 	sed -i '/^pcm."'"${name["$devid"]}"'/d' "$conffile"
 	kill "${pids["$devid"]}" 2>/dev/null
+	unset pids["$devid"]
 }
 
 # get list of connected devices
@@ -658,7 +666,7 @@ snd-aloop
 
 ### Usage
 
-When running, the bmix daemon hides all the complexity of setting up the loopback. When a bluetooth playback device is connected, the system creates an ALSA pcm configuration for a dmix interface to the device. The name is generated using the same algorithm as bluealsa uses for the corresponding control device. So when a device called `Jabra MOVE v2.3.0` is connected using the a2dp profile, then `amixer -D bluealsa scontrols` will show:
+When running, the bmix daemon hides all the complexity of setting up the loopback. When a bluetooth playback device is connected, the system creates an ALSA pcm configuration for a dmix interface to the device. The name is generated using the same algorithm as bluealsa uses for the corresponding control device. So, for example, when a device called `Jabra MOVE v2.3.0` is connected using the A2DP profile, then `amixer -D bluealsa scontrols` will show:
 
 ```
 Simple mixer control 'Jabra MOVE v2.3.0 - A2DP',0
@@ -674,9 +682,11 @@ Sending audio to the bluetooth device is then as simple as:
 ```
 aplay -D 'Jabra MOVE v2.3.0 - A2DP' music.wav
 ```
-Multiple programs can use the bluetooth speaker at the same time: no other setup by the user is necessary.
+Multiple programs can use the pcm at the same time: no other setup by the user is necessary.
 
-Multiple bluetooth devices can be connected at the same time, and each will be given its own ALSA configuration entry with its own name.
+Multiple bluetooth playback devices can be connected at the same time, and each will be given its own ALSA configuration entry with its own name.
+
+The daemon will only configure the first 8 bluetooth playback pcms that connect. To introduce a new pcm after that, it is necessary to restart the daemon; this will clear the current substream mapping.
 
 An important point to note regarding the behaviour of ALSA programs is that each process reads the ALSA configuration when it first opens an ALSA device, then by default caches this configuration. So changes to the ALSA configuration while the process is running are not detected. Some programs will flush the cache to refresh it when necessary, but most do not. For example, Chromium/Chrome creates a new process for each Tab. When a Tab is opened, it reads the current ALSA configuration, so will "see" the bluetooth devices connected at that time. It will not be aware of any bluetooth connections nor disconnections after that point. Different Tabs may see different devices.
 
