@@ -160,7 +160,7 @@ For alsa versions 1.1.7 and later, this file should be saved as:
 
 `/etc/alsa/conf.d/21-bmix.conf`
 
-and for alsa versions 1.16 and earlier:
+and for alsa versions 1.1.6 and earlier:
 
 `/usr/share/alsa/alsa.conf.d/21-bmix.conf`
 
@@ -369,6 +369,10 @@ conffile="${BMIX_ALSA_CONF:-/var/lib/bmix/bmix.conf}"
 # dmix ipc will use 8 consecutive ipc key numbers starting with this value
 ipc_key_start=${BMIX_IPC_KEY:-30000}
 
+# to reserve some Loopback substreams for other applications, set the lowest
+# substream to use here:
+lowest_loop_substream=0
+
 ALSALOOP="alsaloop -n"
 
 
@@ -448,10 +452,8 @@ declare -A pids
 declare -A loops
 declare -A name
 
-
-declare -i num_loops first_loop
-num_loops=$(grep -c substream /proc/asound/Loopback/cable\#1)
-first_loop=0
+declare -i first_loop="$lowest_loop_substream"
+declare -i num_loops=$(grep -c substream /proc/asound/Loopback/cable\#1)
 
 get_loop_by_devid() {
 	declare -n result=$1
