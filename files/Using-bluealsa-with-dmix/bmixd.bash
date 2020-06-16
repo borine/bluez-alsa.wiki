@@ -15,6 +15,8 @@ latency="${BMIX_LATENCY:-50000}"
 # location of dynamic alsa configuration file
 conffile="${BMIX_ALSA_CONF:-/var/lib/bmix/bmix.conf}"
 
+# dmix ipc will use 8 consecutive ipc key numbers starting with this value
+ipc_key_start=30001
 
 ALSALOOP="alsaloop -n"
 
@@ -96,9 +98,10 @@ declare -A loops
 declare -A name
 
 
-declare -i num_loops first_loop
+declare -i num_loops first_loop ipc_key
 num_loops=$(grep -c substream /proc/asound/Loopback/cable\#1)
 first_loop=0
+ipc_key=$ipc_key_start
 
 get_loop_by_devid() {
 	declare -n result=$1
@@ -152,11 +155,13 @@ create_alsa_config() {
 
 	cat >> "$conffile" <<-EOF
 	pcm."${name[$devid]}".type empty
-	pcm."${name[$devid]}".slave.pcm "bmix:LOOP=${loops[$devid]},CHANNELS=${channels},RATE=${rate},PERIOD=$(($latency / 2))"
+	pcm."${name[$devid]}".slave.pcm "bmix:IPC_KEY=${ipc_key},LOOP=${loops[$devid]},CHANNELS=${channels},RATE=${rate},PERIOD=$(($latency / 2))"
 	pcm."${name[$devid]}".hint.show.@func refer
 	pcm."${name[$devid]}".hint.show.name defaults.namehint.basic
 	pcm."${name[$devid]}".hint.description "$dev_alias ($profile) Bluetooth Audio Playback"
 	EOF
+
+	ipc_key=$((ipc_key + 1))
 }
 
 # get device alias from Bluez
@@ -200,6 +205,7 @@ remove_pcm() {
 	declare devid="$1"
 	sed -i '/^pcm."'"${name["$devid"]}"'/d' "$conffile"
 	kill "${pids["$devid"]}" 2>/dev/null
+	unset pids["$devid"]
 }
 
 # get list of connected devices
