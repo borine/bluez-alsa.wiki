@@ -568,6 +568,7 @@ remove_pcm() {
 	sed -i '/^pcm."'"${name["$devid"]}"'/d' "$conffile"
 	kill "${pids["$devid"]}" 2>/dev/null
 	unset pids["$devid"]
+	unset name["$devid"]
 }
 
 # get list of connected devices
