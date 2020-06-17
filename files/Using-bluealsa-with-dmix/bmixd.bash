@@ -2,12 +2,9 @@
 
 # revision 0.1
 
-declare -A select_profile
 
-# select which profile types to use
-# either comment out lines with unwanted profile, or set value to "no"
-select_profile[A2DP]=yes
-select_profile[SCO]=yes
+# select which profile types to use: "a2dp", "sco", or "all"
+profiles="${BMIX_PROFILE:-all}"
 
 # experiment with higher latency if you experience underruns/overruns
 latency="${BMIX_LATENCY:-50000}"
@@ -20,7 +17,7 @@ ipc_key_start=${BMIX_IPC_KEY:-30000}
 
 # to reserve some Loopback substreams for other applications, set the lowest
 # substream to use here:
-lowest_loop_substream=0
+lowest_loop_substream=${BMIX_LOOPBACK:-0}
 
 ALSALOOP="alsaloop -n"
 
@@ -96,6 +93,17 @@ awk_parse_dbus_message='
 		}
 	}
 '
+
+declare -A select_profile
+select_profile[A2DP]=yes
+select_profile[SCO]=yes
+
+profiles=${profiles^^?}
+if [[ "$profiles" = SCO ]] ; then
+	select_profile[A2DP]=no
+elif [[ "$profiles" = A2DP ]] ; then
+	select_profile[SCO]=no
+fi
 
 declare -A pids
 declare -A loops
@@ -278,3 +286,4 @@ do
 			;;
 	esac
 done  <&$FD
+

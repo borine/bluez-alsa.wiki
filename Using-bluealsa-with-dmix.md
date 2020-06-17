@@ -1,5 +1,5 @@
 
-# dmix: Using a bluealsa device with multiple applications
+# dmix: Using a bluealsa playback device with multiple applications
 
 ## Introduction
 
@@ -16,6 +16,7 @@ This wiki article describes one way that bluealsa can be used with the ALSA Loop
 In this solution, we use ALSA's `dmix` plugin to mix the streams, ALSA's `Loopback` kernel module to provide the hardware sound card interface required by dmix, and ALSA's `alsaloop` utility to transfer the mixed stream from the Loopback device to a bluealsa PCM device. As you will see, this is cumbersome to achieve manually, but fortunately much of the work can be scripted. An example scripted solution is given at the end of this article.
 
 ### snd-aloop
+
 The Loopback device is created by a kernel module called `snd-aloop`. This module is part of the upstream Linux kernel sources, and the majority of distributions now include it by default. To use it you have to load it, for example with:
 ```
 sudo modprobe snd-aloop
@@ -45,6 +46,7 @@ The Loopback device actually supports multiple "substreams": the previous exampl
 Each output substream is paired with the corresponding input substream. So, for example, `hw:Loopback,0,2` will output the stream that is being sent to `hw:Loopback,1,2`. As noted above, if the substream is not specified it defaults to 0.
 
 ### alsaloop
+
 The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connect two devices. It is a standard alsa utility, along with aplay and arecord, and is included by most Linux distributions. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario setting the latency to 50 milliseconds would be:
 ```
 alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le -t 50000
@@ -64,11 +66,12 @@ man alsaloop
 
 alsaloop tries hard to achieve the target latency set with the ` -t ` parameter. It uses the delay values reported by the capture and playback devices to calculate its own internal settings dynamically. If it is set an impossible target this can lead to constant underruns, and sometimes alsaloop may fail completely.
 
-For this reason it is advisable to set the bluealsa DELAY parameter to 0 when using with alsaloop so that bluealsa understates, rather than overstating, the actual playback delay; with some devices it may even help to set a negative value (e.g. ` DELAY=-5000 `).
+For this reason it is advisable to set the bluealsa DELAY parameter to 0 when using with alsaloop so that bluealsa understates, rather than overstating, the actual playback delay.
 
 If the latency is not important to your application (within reason) then use ` alsaloop -t 500000 `; if latency is an issue (e.g. with VLC etc) then try ` alsaloop -t 20000`, and increase the value if underruns occur.
 
 ### dmix
+
 The final puzzle piece is `dmix`. By wrapping the Loopback input device as a dmix "slave", we can allow multiple applications to send audio the the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry. Possibly the simplest example is:
 ```
 pcm.loopback0 {
@@ -122,7 +125,7 @@ The alsa Loopback device imposes a maximum of 8 substreams, which in turn means 
 
 This solution is complex; setting up the dmix wrapper requires writing alsa configuration entries and identifying the correct arguments with which to start alsaloop. If only one or two bluetooth playback devices are used, then it is feasible to write the alsa configuration into `~/.asoundrc` and to start alsaloop manually when required. But when multiple bluetooth playback devices are in use this becomes onerous and error-prone. It is possible to automate much of the setup, and one possible approach is described in the next section.
 
-## Automation
+## Automation (bmix)
 
 This section describes one possible method for automating the set-up of dmix wrappers for bluealsa pcms. We call this solution `bmix`. In order to guarantee that a Loopback substream is always allocated to the same bluealsa pcm, this solution places a hard limit of 8 playback pcms that can be configured.
 
@@ -303,7 +306,7 @@ This file should be owned by root, with permissions `644` (ie readable by all us
 
 #### Dynamic alsa configuration file
 
-We also need an alsa configuration node for each specific bluetooth pcm that is connected. These entries will be added and removed as devices connect and disconnect, so the file needs to be edited by our system. This file is included by the static configuration file above, and so it _*must exist*_, even if empty, otherwise alsa applications will report a configuration error and fail.
+We also need an alsa configuration node for each specific bluetooth pcm that is connected. These entries will be added and removed as devices connect and disconnect, so the file needs to be edited by the  bmix system. This file is included by the static configuration file above, and so it _**must exist**_, even if empty, otherwise alsa applications will report a configuration error and fail.
 
 The file should be owned by `bmix`, and be readable by everyone:
 
@@ -353,12 +356,9 @@ Ownership and permissions:
 
 # revision 0.1
 
-declare -A select_profile
 
-# select which profile types to use
-# either comment out lines with unwanted profile, or set value to "no"
-select_profile[A2DP]=yes
-select_profile[SCO]=yes
+# select which profile types to use: "a2dp", "sco", or "all"
+profiles="${BMIX_PROFILE:-all}"
 
 # experiment with higher latency if you experience underruns/overruns
 latency="${BMIX_LATENCY:-50000}"
@@ -371,7 +371,7 @@ ipc_key_start=${BMIX_IPC_KEY:-30000}
 
 # to reserve some Loopback substreams for other applications, set the lowest
 # substream to use here:
-lowest_loop_substream=0
+lowest_loop_substream=${BMIX_LOOPBACK:-0}
 
 ALSALOOP="alsaloop -n"
 
@@ -447,6 +447,17 @@ awk_parse_dbus_message='
 		}
 	}
 '
+
+declare -A select_profile
+select_profile[A2DP]=yes
+select_profile[SCO]=yes
+
+profiles=${profiles^^?}
+if [[ "$profiles" = SCO ]] ; then
+	select_profile[A2DP]=no
+elif [[ "$profiles" = A2DP ]] ; then
+	select_profile[SCO]=no
+fi
 
 declare -A pids
 declare -A loops
@@ -633,6 +644,28 @@ done  <&$FD
 
 The daemon should _*not*_ be run as root, as that might present a security risk. Run it as user "bmix" in group "audio" as described in the "Service account" section above.
 
+There are no command-line arguments, but some properties can be modified by setting evironment variables:
+
+- **BMIX_PROFILE** \
+  select which profile types to use: "a2dp", "sco", or "all" \
+  *default* "all"
+
+- **BMIX_LATENCY** \
+  experiment with higher latency if you experience underruns/overruns. \
+  *default* 50000 (microseconds)
+
+- **BMIX_ALSA_CONF** \
+  location of dynamic alsa configuration file: _**must be the same as the value included at the end of the static alsa configuration file**_ \
+  *default* /var/lib/bmix/bmix.conf
+
+- **BMIX_IPC_KEY** \
+  dmix ipc will use 8 consecutive ipc key numbers starting with this value \
+  *default* 30000
+
+- **BMIX_LOOPBACK** \
+  to reserve some Loopback substreams for other applications, set the lowest substream to use here \
+  *default* 0
+
 #### Systemd unit
 
 For systems using systemd, the bmix daemon can be managed by installing the following unit file as:
@@ -649,7 +682,7 @@ ConditionPathExists=/proc/asound/Loopback
 
 [Service]
 Type=simple
-Environment=BMIX_ALSA_CONF=/var/lib/bmix/bmix.conf
+EnvironmentFile=/etc/default/bmix
 ExecStart=/usr/local/bin/bmixd.bash
 Restart=on-failure
 User=bmix
@@ -658,6 +691,19 @@ Group=audio
 [Install]
 WantedBy=bluetooth.target
 ```
+
+To use any of the supported environment variables, create a file
+```
+/etc/default/bmix
+```
+with the required enviroment variable definitions, one per line. Foe example:
+```s
+BMIX_PROFILE=a2dp
+BMIX_LATENCY=20000
+```
+The unit needs to be enabled to start at boot; to do that use:
+
+`sudo systemctl enable bmix.service`
 
 This unit file will cause the bmix daemon to be started as part of the bluetooth system, but only if the snd-aloop Loopback module is loaded. The bmix daemon will be stopped when the bluetooth system is stopped.
 
@@ -699,3 +745,4 @@ The daemon will only configure the first 8 bluetooth playback pcms that connect.
 An important point to note regarding the behaviour of ALSA programs is that each process reads the ALSA configuration when it first opens an ALSA device, then by default caches this configuration. So changes to the ALSA configuration while the process is running are not detected. Some programs will flush the cache to refresh it when necessary, but most do not. For example, Chromium/Chrome creates a new process for each Tab. When a Tab is opened, it reads the current ALSA configuration, so will "see" the bluetooth devices connected at that time. It will not be aware of any bluetooth connections nor disconnections after that point. Different Tabs may see different devices.
 
 Also note that when a bluetooth device disconnects, this does not affect the dmix device that the applications are using. So they will continue to play audio even though there is no device there to render it. There does not appear to be any way to force the input Loopback device to close its stream when the output device is closed.
+
