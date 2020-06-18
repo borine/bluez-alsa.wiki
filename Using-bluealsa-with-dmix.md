@@ -601,9 +601,9 @@ add_initial_devices() {
 
 # remove all pcms if bluealsa service terminates
 handle_service_stopped_event() {
-        for pcm in "${!name[@]}" ; do
-			remove_pcm "$pcm"
-        done
+	for pcm in "${!name[@]}" ; do
+		remove_pcm "$pcm"
+	done
 }
 
 # delete all stale entries from alsa config file
@@ -697,8 +697,8 @@ To use any of the supported environment variables, create a file
 ```
 /etc/default/bmix
 ```
-with the required enviroment variable definitions, one per line. Foe example:
-```s
+with the required enviroment variable definitions, one per line. For example:
+```
 BMIX_PROFILE=a2dp
 BMIX_LATENCY=20000
 ```
@@ -706,7 +706,7 @@ The unit needs to be enabled to start at boot; to do that use:
 
 `sudo systemctl enable bmix.service`
 
-This unit file will cause the bmix daemon to be started as part of the bluetooth system, but only if the snd-aloop Loopback module is loaded. The bmix daemon will be stopped when the bluetooth system is stopped.
+This unit file will cause the bmix daemon to be started as part of the bluetooth system, but only if the snd-aloop Loopback module is loaded.
 
 #### Modules unit
 

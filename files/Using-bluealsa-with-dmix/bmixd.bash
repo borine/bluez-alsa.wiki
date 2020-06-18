@@ -247,9 +247,9 @@ add_initial_devices() {
 
 # remove all pcms if bluealsa service terminates
 handle_service_stopped_event() {
-        for pcm in "${!name[@]}" ; do
-			remove_pcm "$pcm"
-        done
+	for pcm in "${!name[@]}" ; do
+		remove_pcm "$pcm"
+	done
 }
 
 # delete all stale entries from alsa config file
