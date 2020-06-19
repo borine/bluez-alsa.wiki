@@ -743,7 +743,5 @@ Multiple bluetooth playback devices can be connected at the same time, and each 
 
 The daemon will only configure the first 8 bluetooth playback pcms that connect. To introduce a new pcm after that, it is necessary to restart the daemon; this will clear the current substream mapping.
 
-An important point to note regarding the behaviour of ALSA programs is that each process reads the ALSA configuration when it first opens an ALSA device, then by default caches this configuration. So changes to the ALSA configuration while the process is running are not detected. Some programs will flush the cache to refresh it when necessary, but most do not. For example, Chromium/Chrome creates a new process for each Tab. When a Tab is opened, it reads the current ALSA configuration, so will "see" the bluetooth devices connected at that time. It will not be aware of any bluetooth connections nor disconnections after that point. Different Tabs may see different devices.
-
-Also note that when a bluetooth device disconnects, this does not affect the dmix device that the applications are using. So they will continue to play audio even though there is no device there to render it. There does not appear to be any way to force the input Loopback device to close its stream when the output device is closed.
+Note that when a bluetooth device disconnects, this does not affect the dmix device that the applications are using. So they will continue to play audio even though there is no device there to render it. There does not appear to be any way to force the input Loopback device to close its stream when the output device is closed.
 
