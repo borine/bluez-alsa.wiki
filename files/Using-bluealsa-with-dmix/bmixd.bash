@@ -110,7 +110,7 @@ declare -A loops
 declare -A name
 
 declare -i first_loop="$lowest_loop_substream"
-declare -i num_loops=$(grep -c substream /proc/asound/Loopback/cable\#1)
+declare -i num_loops=$(grep -c substream /proc/asound/Loopback/cable\#0)
 
 get_loop_by_devid() {
 	declare -n result=$1
@@ -287,4 +287,3 @@ do
 			;;
 	esac
 done  <&$FD
-

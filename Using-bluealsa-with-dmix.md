@@ -7,7 +7,7 @@ A bluealsa PCM can only be opened by one process at a time. This can be inconven
 
 ALSA provides a solution to this with the "dmix" plugin. That plugin allows multiple open connections, mixes the streams together, then sends the result as a single stream to the hardware device. Unfortunately dmix works as a front-end only with hardware (ie "hw" type) devices, and not with any other plugin types, including bluealsa.
 
-So it is not possible to configure bluealsa as a "slave" device for dmix. We are forced to find an indirect method; that is, use a "hw" device that can forward the mixed stream on to a bluealsa PCM. Fortunately, ALSA provides just such a device, the "Loopback" device, which is a kernel driver that implements a virtual sound card.
+So it is not possible to configure bluealsa as a backend device for dmix. We are forced to find an indirect method; that is, use a "hw" device that can forward the mixed stream on to a bluealsa PCM. Fortunately, ALSA provides just such a device, the "Loopback" device, which is a kernel driver that implements a virtual sound card.
 
 This wiki article describes one way that bluealsa can be used with the ALSA Loopback device and the dmix plugin to achieve mixing of multiple audio streams into a single bluealsa playback PCM.
 
@@ -47,7 +47,7 @@ Each output substream is paired with the corresponding input substream. So, for 
 
 ### alsaloop
 
-The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connect two devices. It is a standard alsa utility, along with aplay and arecord, and is included by most Linux distributions. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario setting the latency to 50 milliseconds would be:
+The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connects two devices. It is a standard alsa utility, along with aplay and arecord, and is included by most Linux distributions. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario setting the latency to 50 milliseconds would be:
 ```
 alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le -t 50000
 ```
@@ -72,7 +72,7 @@ If the latency is not important to your application (within reason) then use ` a
 
 ### dmix
 
-The final puzzle piece is `dmix`. By wrapping the Loopback input device as a dmix "slave", we can allow multiple applications to send audio the the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry. Possibly the simplest example is:
+The final puzzle piece is `dmix`. By wrapping the Loopback input device with dmix, we can allow multiple applications to send audio the the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry. Possibly the simplest example is:
 ```
 pcm.loopback0 {
     type plug
@@ -464,7 +464,7 @@ declare -A loops
 declare -A name
 
 declare -i first_loop="$lowest_loop_substream"
-declare -i num_loops=$(grep -c substream /proc/asound/Loopback/cable\#1)
+declare -i num_loops=$(grep -c substream /proc/asound/Loopback/cable\#0)
 
 get_loop_by_devid() {
 	declare -n result=$1
@@ -743,17 +743,14 @@ Multiple bluetooth playback devices can be connected at the same time, and each 
 
 For "one-shot" applications such as aplay and mpg123, that is sufficient. However, for "long-running" applications that may open and close pcm devices as the application is running, there is one more gotcha in alsa-lib to deal with. Alsa-lib reads its configuration files when the first pcm is opened. This configuration is then cached within the process, and only updated when alsa-lib detects that its main configuration file has changed. By default, alsa-lib does not check any other configuration files. In particular, it does not check for changes to the bmix dynamic sonfiguration. So if an application first opens any pcm when a bluetooth speaker is disconnected, it will not later be able to open a pcm on that bluetooth speaker; its configuration will always say "no such device". Fortunately, there is a workaround: the downside is that it has to be applied to all such applications.
 
-Although the default alsa-lib behaviour is to only check its "main" configuration file for changes, this can be overridden using an environment variable. When an alsa application has the variable `ALSA_CONFIG_PATH` defined in its enviroment, then it will check the files listed in that environment variable _**instead of**_ the default file. So, if this technique is used, it is important to include the default file in the given path list.
+Although the default alsa-lib behaviour is to only check its "main" configuration file for changes, this can be overridden using an environment variable. When an alsa application has the variable `ALSA_CONFIG_PATH` defined in its enviroment, then it will check the files listed in that environment variable _**instead of**_ the default file. So, if this technique is used, it is important to include the default file in the given path list:
 
-For alsa-lib versions 1.1.7 and later use:
-`ALSA_CONFIG_PATH=/etc/alsa/alsa.conf:/var/lib/bmix/bmix.conf`
-
-For alsa-lib versions 1.1.6 and earlier use:
 `ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:/var/lib/bmix/bmix.conf`
+
 
 This enviroment variable must be applied to all alsa applications that require to be aware of new bluetooth device connections while they are running. For desktop sessions, include it in the session environment so that all applications launched from the desktop have it set. For system services, set it via the system management script (eg in the systemd unit file, etc).
 
 The daemon will only configure the first 8 bluetooth playback pcms that connect. To introduce a new pcm after that, it is necessary to restart the daemon; this will clear the current substream mapping.
 
-Note that when a bluetooth device disconnects, this does not affect the dmix device that the applications are using. So they will continue to play audio even though there is no device there to render it. There does not appear to be any way to force the input Loopback device to close its stream when the output device is closed.
+Note that if a bluetooth device disconnects while in use, this does not affect the dmix device that the playing applications are using. So they will continue to play audio even though there is no device there to render it. There does not appear to be any way to force the input Loopback device to close its stream when the output device is closed.
 
