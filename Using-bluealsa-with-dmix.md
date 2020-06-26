@@ -373,13 +373,12 @@ ipc_key_start=${BMIX_IPC_KEY:-30000}
 # substream to use here:
 lowest_loop_substream=${BMIX_LOOPBACK:-0}
 
+# name to use for default bluetooth pcm
+default_pcm_name="${BMIX_DEFAULT_PCM_NAME:-bluetooth}"
+
+
 ALSALOOP="alsaloop -n"
 
-
-declare -A formats
-formats[8]=U8
-formats[32784]=S16_LE
-formats[32792]=S24_LE
 
 awk_parse_dbus_message='
 	/member=PCMAdded/   { added = 1; next; }
@@ -448,6 +447,11 @@ awk_parse_dbus_message='
 	}
 '
 
+declare -A formats
+formats[8]=U8
+formats[32784]=S16_LE
+formats[32792]=S24_LE
+
 declare -A select_profile
 select_profile[A2DP]=yes
 select_profile[SCO]=yes
@@ -462,6 +466,8 @@ fi
 declare -A pids
 declare -A loops
 declare -A name
+
+declare default_devid=""
 
 declare -i first_loop="$lowest_loop_substream"
 declare -i num_loops=$(grep -c substream /proc/asound/Loopback/cable\#0)
@@ -571,6 +577,25 @@ remove_pcm() {
 	unset name["$devid"]
 }
 
+# make sure default name is alias for pcm that is currently connected
+update_default() {
+	for devid in "${!name[@]}" ; do
+		[[ "$devid" = "$default_devid" ]] && return
+	done
+	declare -a arr=("${!name[@]}")
+	default_devid="${arr[0]}"
+	sed -i -e '/^pcm."'"$default_pcm_name"'/d' "$conffile"	2>/dev/null
+	if [[ -n "$default_devid" ]] ; then
+		cat >> "$conffile" <<-EOF
+		pcm."$default_pcm_name".type empty
+		pcm."$default_pcm_name".slave.pcm "${name[$default_devid]}"
+		pcm."$default_pcm_name".hint.show.@func refer
+		pcm."$default_pcm_name".hint.show.name defaults.namehint.basic
+		pcm."$default_pcm_name".hint.description "Default bluetooth playback"
+		EOF
+	fi
+}
+
 # get list of connected devices
 get_devices() {
 	dbus-send --print-reply --system --dest=org.bluealsa \
@@ -580,12 +605,14 @@ get_devices() {
 handle_device_added_event() {
 	if [[ "$4" = sink && "${select_profile["$3"]}" = yes ]] ; then
 		add_pcm "$2" "$3" "$5" "$6" "$7"
+		update_default
 	fi
 }
 
 handle_device_removed_event() {
 	if [[ "$4" = sink ]] ; then
 		remove_pcm "$2,$3"
+		update_default
 	fi
 }
 
@@ -597,6 +624,7 @@ add_initial_devices() {
 			add_pcm "${params[0]}" "${params[1]}" "${params[3]}" "${params[4]}" "${params[5]}"
 		fi
 	done
+	update_default
 }
 
 # remove all pcms if bluealsa service terminates
@@ -604,6 +632,7 @@ handle_service_stopped_event() {
 	for pcm in "${!name[@]}" ; do
 		remove_pcm "$pcm"
 	done
+	update_default
 }
 
 # delete all stale entries from alsa config file
@@ -664,8 +693,12 @@ There are no command-line arguments, but some properties can be modified by sett
   *default* 30000
 
 - **BMIX_LOOPBACK** \
-  to reserve some Loopback substreams for other applications, set the lowest substream to use here \
+  to reserve some Loopback substreams for other applications, set the lowest substream to use \
   *default* 0
+
+- **BMIX_DEFAULT_PCM_NAME** \
+  name to be used for default bluetooth pcm. \
+  *default* bluetooth
 
 #### Systemd unit
 
@@ -740,6 +773,12 @@ aplay -D 'Jabra MOVE v2.3.0 - A2DP' music.wav
 Multiple programs can use the pcm at the same time: no other setup by the user is necessary.
 
 Multiple bluetooth playback devices can be connected at the same time, and each will be given its own ALSA configuration entry with its own name.
+
+
+In addition a pcm called `bluetooth` is configured as an alias for one of the connected bluealsa pcms. It can be used as a default bluetooth device as:
+```
+aplay -D bluetooth music.wav
+```
 
 For "one-shot" applications such as aplay and mpg123, that is sufficient. However, for "long-running" applications that may open and close pcm devices as the application is running, there is one more gotcha in alsa-lib to deal with. Alsa-lib reads its configuration files when the first pcm is opened. This configuration is then cached within the process, and only updated when alsa-lib detects that its main configuration file has changed. By default, alsa-lib does not check any other configuration files. In particular, it does not check for changes to the bmix dynamic sonfiguration. So if an application first opens any pcm when a bluetooth speaker is disconnected, it will not later be able to open a pcm on that bluetooth speaker; its configuration will always say "no such device". Fortunately, there is a workaround: the downside is that it has to be applied to all such applications.
 

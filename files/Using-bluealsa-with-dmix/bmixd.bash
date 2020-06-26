@@ -19,13 +19,12 @@ ipc_key_start=${BMIX_IPC_KEY:-30000}
 # substream to use here:
 lowest_loop_substream=${BMIX_LOOPBACK:-0}
 
+# name to use for default bluetooth pcm
+default_pcm_name="${BMIX_DEFAULT_PCM_NAME:-bluetooth}"
+
+
 ALSALOOP="alsaloop -n"
 
-
-declare -A formats
-formats[8]=U8
-formats[32784]=S16_LE
-formats[32792]=S24_LE
 
 awk_parse_dbus_message='
 	/member=PCMAdded/   { added = 1; next; }
@@ -94,6 +93,11 @@ awk_parse_dbus_message='
 	}
 '
 
+declare -A formats
+formats[8]=U8
+formats[32784]=S16_LE
+formats[32792]=S24_LE
+
 declare -A select_profile
 select_profile[A2DP]=yes
 select_profile[SCO]=yes
@@ -108,6 +112,8 @@ fi
 declare -A pids
 declare -A loops
 declare -A name
+
+declare default_devid=""
 
 declare -i first_loop="$lowest_loop_substream"
 declare -i num_loops=$(grep -c substream /proc/asound/Loopback/cable\#0)
@@ -217,6 +223,25 @@ remove_pcm() {
 	unset name["$devid"]
 }
 
+# make sure default name is alias for pcm that is currently connected
+update_default() {
+	for devid in "${!name[@]}" ; do
+		[[ "$devid" = "$default_devid" ]] && return
+	done
+	declare -a arr=("${!name[@]}")
+	default_devid="${arr[0]}"
+	sed -i -e '/^pcm."'"$default_pcm_name"'/d' "$conffile"	2>/dev/null
+	if [[ -n "$default_devid" ]] ; then
+		cat >> "$conffile" <<-EOF
+		pcm."$default_pcm_name".type empty
+		pcm."$default_pcm_name".slave.pcm "${name[$default_devid]}"
+		pcm."$default_pcm_name".hint.show.@func refer
+		pcm."$default_pcm_name".hint.show.name defaults.namehint.basic
+		pcm."$default_pcm_name".hint.description "Default bluetooth playback"
+		EOF
+	fi
+}
+
 # get list of connected devices
 get_devices() {
 	dbus-send --print-reply --system --dest=org.bluealsa \
@@ -226,12 +251,14 @@ get_devices() {
 handle_device_added_event() {
 	if [[ "$4" = sink && "${select_profile["$3"]}" = yes ]] ; then
 		add_pcm "$2" "$3" "$5" "$6" "$7"
+		update_default
 	fi
 }
 
 handle_device_removed_event() {
 	if [[ "$4" = sink ]] ; then
 		remove_pcm "$2,$3"
+		update_default
 	fi
 }
 
@@ -243,6 +270,7 @@ add_initial_devices() {
 			add_pcm "${params[0]}" "${params[1]}" "${params[3]}" "${params[4]}" "${params[5]}"
 		fi
 	done
+	update_default
 }
 
 # remove all pcms if bluealsa service terminates
@@ -250,6 +278,7 @@ handle_service_stopped_event() {
 	for pcm in "${!name[@]}" ; do
 		remove_pcm "$pcm"
 	done
+	update_default
 }
 
 # delete all stale entries from alsa config file
