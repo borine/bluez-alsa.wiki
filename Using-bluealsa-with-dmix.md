@@ -47,11 +47,16 @@ Each output substream is paired with the corresponding input substream. So, for 
 
 ### alsaloop
 
-The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connects two devices. It is a standard alsa utility, along with aplay and arecord, and is included by most Linux distributions. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device. alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions. So a simple usage scenario setting the latency to 50 milliseconds would be:
+The second piece of the puzzle is `alsaloop`. Just as Loopback is a device that connects two applications, so alsaloop is an application that connects two devices. It is a standard alsa utility, along with aplay and arecord, and is included by most Linux distributions. We will use it to capture a stream from the Loopback output device and send it to a bluealsa PCM device.
+
+alsaloop will try to manage the end-to-end latency between the devices, and we need to choose the target latency carefully to avoid underruns. It also allows the user to specify a desired audio format for the loop, which we can use to avoid unnecessary format conversions.
+
+alsaloop will also attempt to compensate for different clocks in the capture and playback devices by modifying the audio stream in various ways according to the `--sync` argument. It is recommended to use `--sync=none` in this use case and rely on the buffering within bluealsa to smooth out minor sync variations. So a simple usage scenario setting the latency to 50 milliseconds would be:
+
 ```
-alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp -c2 -r48000 -fs16_le -t 50000
+alsaloop -C hw:Loopback,1,0 -P bluealsa:DEV=XX:XX:XX:XX:XX:XX,PROFILE=a2dp --sync=none -c 2 -r 48000 -f s16_le -t 50000
 ```
-If this is run before an application connects to the Loopback input device, the the Loopback will be configured as stereo S16_LE format with a sample rate of 48000Hz. This avoids any conversion by the bluealsa device.
+If this is run before an application connects to the Loopback input device, the Loopback will be configured as stereo S16_LE format with a sample rate of 48000Hz. This avoids any conversion by the bluealsa device.
 
 Now an application that wishes to playback to the bluealsa device can do so as:
 ```
@@ -697,8 +702,12 @@ There are no command-line arguments, but some properties can be modified by sett
   *default* 0
 
 - **BMIX_DEFAULT_PCM_NAME** \
-  name to be used for default bluetooth pcm. \
+  name to be used for default bluetooth pcm \
   *default* bluetooth
+
+- **BMIX_ALSALOOP_ARGS** \
+  extra arguments to apply to alsaloop \
+  *default* --sync=none
 
 #### Systemd unit
 

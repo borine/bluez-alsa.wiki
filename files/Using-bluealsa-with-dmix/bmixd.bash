@@ -22,8 +22,11 @@ lowest_loop_substream=${BMIX_LOOPBACK:-0}
 # name to use for default bluetooth pcm
 default_pcm_name="${BMIX_DEFAULT_PCM_NAME:-bluetooth}"
 
+# extra arguments to apply to alsaloop
+alsaloop_args="${BMIX_ALSALOOP_ARGS:---sync=none}"
 
-ALSALOOP="alsaloop -n"
+
+ALSALOOP="alsaloop $alsaloop_args"
 
 
 awk_parse_dbus_message='
