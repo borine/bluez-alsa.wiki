@@ -130,6 +130,8 @@ The alsa Loopback device imposes a maximum of 8 substreams, which in turn means 
 
 This solution is complex; setting up the dmix wrapper requires writing alsa configuration entries and identifying the correct arguments with which to start alsaloop. If only one or two bluetooth playback devices are used, then it is feasible to write the alsa configuration into `~/.asoundrc` and to start alsaloop manually when required. But when multiple bluetooth playback devices are in use this becomes onerous and error-prone. It is possible to automate much of the setup, and one possible approach is described in the next section.
 
+---
+
 ## Automation (bmix)
 
 This section describes one possible method for automating the set-up of dmix wrappers for bluealsa pcms. We call this solution `bmix`. In order to guarantee that a Loopback substream is always allocated to the same bluealsa pcm, this solution places a hard limit of 8 playback pcms that can be configured.
