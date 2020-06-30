@@ -128,7 +128,7 @@ The alsa Loopback device imposes a maximum of 8 substreams, which in turn means 
 
 ### Synchronization
 
-The alsa Loopback device does not propagate the delay (latency) reporting from the output device to the capture device. So applications will see only the (negligible) delay within the snd-aloop module, and not the (considerable) delay with the bluetooth system. This means that applications that try to dynamically synchronize audio playback (with video etc) will not be able to do so.
+The alsa Loopback device does not propagate the delay (latency) reporting from the output device to the input device. So applications will see only the (negligible) delay within the snd-aloop module, and not the (considerable) delay with the bluetooth system. This means that applications that try to dynamically synchronize audio playback (with video etc) will not be able to do so.
 
 ### Complexity
 
@@ -142,21 +142,21 @@ This section describes one possible method for automating the set-up of dmix wra
 
 ### Objectives
 
-- monitor bluetooth playback device connection and disconnection
-- launch an instance of alsaloop for each new device connection
-- dynamically create an alsa pcm config for the appropriate loopback substream, using the same name as the control shown by amixer
-- remove the config entry and terminate alsaloop when the device disconnects
+- monitor bluetooth playback device connection and disconnection;
+- launch an instance of alsaloop for each new device connection;
+- dynamically create an alsa pcm configuration node for the appropriate loopback substream, using the same name as the control shown by amixer;
+- remove the configuration node and terminate alsaloop when the device disconnects;
 - a particular device always uses the same Loopback substream so that applications that cache the alsa configuration are not confused when a device disconnects then re-connects.
 
 ### Components
 
-- service account - for managing permissions
-- static alsa configuration file - pcm definition templates
-- dynamic alsa configuration file - pcm definitions for dmix wrappers
-- dbus configuration
-- daemon - script to monitor dbus, manage alsaloop and generate alsa config
-- systemd unit - for integration into system management
-- modules unit - loads the Loopback module at boot
+- service account - for managing permissions;
+- static alsa configuration file - pcm definition templates;
+- dynamic alsa configuration file - pcm definitions for dmix wrappers;
+- dbus configuration - grant permission to interact with dbus services;
+- daemon - script to monitor dbus, manage alsaloop and generate alsa configuration;
+- systemd unit - for integration into system management;
+- modules unit - loads the Loopback module at boot.
 
 #### Service account
 
@@ -323,7 +323,7 @@ The file should be owned by `bmix`, and be readable by everyone:
 
 `-rw-r--r-- 1 bmix bmix 62 Jun 15 18:41 /var/lib/bmix/bmix.conf`
 
-Initially it can be empty, the bmix system will manage its contents.
+Initially it should be empty, the bmix system will manage its contents.
 
 #### D-Bus configuration file
 
