@@ -770,9 +770,18 @@ For systems using systemd, it is possible to have the alsa Loopback module loade
 snd-aloop
 ```
 
+If you wish to prevent the Loopback card grabbing card index 0, then also create the file:
+
+`/etc/modprobe.d/snd_aloop.conf`
+
+```
+# prevent Loopback module from grabbing card index 0
+options snd_aloop index=-2
+```
+
 ### Usage
 
-When running, the bmix daemon hides all the complexity of setting up the loopback. When a bluetooth playback device is connected, the system creates an ALSA pcm configuration for a dmix interface to the device. The name is generated using the same algorithm as bluealsa uses for the corresponding control device. So, for example, when a device called `Jabra MOVE v2.3.0` is connected using the A2DP profile, then `amixer -D bluealsa scontrols` will show:
+The bmix daemon hides all the complexity of setting up the loopback. When a bluetooth playback device is connected, the system creates an ALSA pcm configuration for a dmix interface to the device. The name is generated using the same algorithm as bluealsa uses for the corresponding control device. So, for example, when a device called `Jabra MOVE v2.3.0` is connected using the A2DP profile, then `amixer -D bluealsa scontrols` will show:
 
 ```
 Simple mixer control 'Jabra MOVE v2.3.0 - A2DP',0
