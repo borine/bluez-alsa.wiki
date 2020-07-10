@@ -97,4 +97,4 @@ bluealsa-aplay --profile-a2dp --pcm=bluealsa-aplay 00:00:00:00:00:00
    ```
    This will ensure that substream 0 is reserved for use by bluealsa-aplay.
 
-
+2. This method is aimed principally at the A2DP profile. It will also work with HSP/HFP profiles, but as written all streams will be resampled to stereo at 48000Hz. 
