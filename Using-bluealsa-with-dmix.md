@@ -77,7 +77,7 @@ If the latency is not important to your application (within reason) then use ` a
 
 ### dmix
 
-The final puzzle piece is `dmix`. By wrapping the Loopback input device with dmix, we can allow multiple applications to send audio the the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry. Possibly the simplest example is:
+The final puzzle piece is `dmix`. By wrapping the Loopback input device with dmix, we can allow multiple applications to send audio to the bluealsa PCM device simultaneously. To achieve this, we need to write an ALSA configuration entry. Possibly the simplest example is:
 ```
 pcm.loopback0 {
     type plug
@@ -120,7 +120,7 @@ The above example alsa configuration is very basic; for more information on the 
 
 ### Device disconnection
 
-When a bluetooth device is disconnected, it is normally expected that an application playing or capturing to it will be informed and respond appropriately. Unfortunately that is not the case with this solution. The Loopback devices remain active as long as the `snd-aloop` kernel module is loaded. So a playback application will continue to play, even though there is no speaker to render the sound; similarly a capture application will continue to record silence. There does not appear to be any workaround for this issue.
+When a bluetooth device is disconnected, it is normally expected that an application playing to it will be informed and respond appropriately. Unfortunately that is not the case with this solution. The Loopback devices remain active as long as the `snd-aloop` kernel module is loaded. So a playback application will continue to play, even though there is no speaker to render the sound. There does not appear to be any workaround for this issue.
 
 ### Maximum 8 pcms
 
