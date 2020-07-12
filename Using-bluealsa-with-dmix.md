@@ -11,6 +11,8 @@ So it is not possible to configure bluealsa as a backend device for dmix. We are
 
 This wiki article describes one way that bluealsa can be used with the ALSA Loopback device and the dmix plugin to achieve mixing of multiple audio streams into a single bluealsa playback PCM.
 
+__* Important note: this solution requires bluealsa release 2.2.0 or later: earlier versions are not compatible with `alsaloop` *__
+
 ## Overview
 
 In this solution, we use ALSA's `dmix` plugin to mix the streams, ALSA's `Loopback` kernel module to provide the hardware sound card interface required by dmix, and ALSA's `alsaloop` utility to transfer the mixed stream from the Loopback device to a bluealsa PCM device. As you will see, this is cumbersome to achieve manually, but fortunately much of the work can be scripted. An example scripted solution is given at the end of this article.
