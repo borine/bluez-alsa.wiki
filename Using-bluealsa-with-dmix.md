@@ -11,7 +11,7 @@ So it is not possible to configure bluealsa as a backend device for dmix. We are
 
 This wiki article describes one way that bluealsa can be used with the ALSA Loopback device and the dmix plugin to achieve mixing of multiple audio streams into a single bluealsa playback PCM.
 
-__* Important note: this solution requires bluealsa release 2.2.0 or later: earlier versions are not compatible with `alsaloop` *__
+__*Important note: this solution requires bluealsa release 2.2.0 or later: earlier versions are not compatible with `alsaloop`*__
 
 ## Overview
 
@@ -373,6 +373,9 @@ Ownership and permissions:
 # select which profile types to use: "a2dp", "sco", or "all"
 profiles="${BMIX_PROFILE:-all}"
 
+# d-bus service name for bluealsa
+servicename="${BMIX_BLUEALSA_SRV:-org.bluealsa}"
+
 # experiment with higher latency if you experience underruns/overruns
 latency="${BMIX_LATENCY:-50000}"
 
@@ -518,7 +521,7 @@ launch_alsaloop() {
 	# arg7 sample rate
 	declare devid="$1" loop=$2 addr="$3" profile="$4" format="$5" channels=$6 rate=$7 pid
 
-	$ALSALOOP -f "$format" -c "$channels" -r "$rate" -C hw:Loopback,1,$loop -P bluealsa_raw:DEV="$addr",PROFILE="$profile" -t "$latency" >/dev/null 2>&1 &
+	$ALSALOOP -f "$format" -c "$channels" -r "$rate" -C hw:Loopback,1,$loop -P bluealsa_raw:SRV="$servicename",DEV="$addr",PROFILE="$profile",DELAY=0 -t "$latency" >/dev/null 2>&1 &
 	pid=$!
 	sleep 1
 	if ! kill -0 $pid >/dev/null 2>&1; then
@@ -696,6 +699,10 @@ There are no command-line arguments, but some properties can be modified by sett
   select which profile types to use: "a2dp", "sco", or "all" \
   *default* "all"
 
+- **BMIX_BLUEALSA_SRV** \
+  d-bus name of the bluealsa service \
+  *default* "org.bluealsa"
+
 - **BMIX_LATENCY** \
   experiment with higher latency if you experience underruns/overruns. \
   *default* 50000 (microseconds)
@@ -753,7 +760,7 @@ To use any of the supported environment variables, create a file
 with the required enviroment variable definitions, one per line. For example:
 ```
 BMIX_PROFILE=a2dp
-BMIX_LATENCY=20000
+BMIX_LATENCY=80000
 ```
 The unit needs to be enabled to start at boot; to do that use:
 
@@ -814,7 +821,6 @@ For "one-shot" applications such as aplay and mpg123, that is sufficient. Howeve
 Although the default alsa-lib behaviour is to only check its "main" configuration file for changes, this can be overridden using an environment variable. When an alsa application has the variable `ALSA_CONFIG_PATH` defined in its enviroment, then it will check the files listed in that environment variable _**instead of**_ the default file. So, if this technique is used, it is important to include the default file in the given path list:
 
 `ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:/var/lib/bmix/bmix.conf`
-
 
 This environment variable must be applied to all alsa applications that require to be aware of new bluetooth device connections while they are running. For desktop sessions, include it in the session environment so that all applications launched from the desktop have it set. For system services, set it via the system management script (eg in the systemd unit file, etc).
 

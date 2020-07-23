@@ -6,6 +6,9 @@
 # select which profile types to use: "a2dp", "sco", or "all"
 profiles="${BMIX_PROFILE:-all}"
 
+# d-bus service name for bluealsa
+servicename="${BMIX_BLUEALSA_SRV:-org.bluealsa}"
+
 # experiment with higher latency if you experience underruns/overruns
 latency="${BMIX_LATENCY:-50000}"
 
@@ -151,7 +154,7 @@ launch_alsaloop() {
 	# arg7 sample rate
 	declare devid="$1" loop=$2 addr="$3" profile="$4" format="$5" channels=$6 rate=$7 pid
 
-	$ALSALOOP -f "$format" -c "$channels" -r "$rate" -C hw:Loopback,1,$loop -P bluealsa_raw:DEV="$addr",PROFILE="$profile" -t "$latency" >/dev/null 2>&1 &
+	$ALSALOOP -f "$format" -c "$channels" -r "$rate" -C hw:Loopback,1,$loop -P bluealsa_raw:SRV="$servicename",DEV="$addr",PROFILE="$profile",DELAY=0 -t "$latency" >/dev/null 2>&1 &
 	pid=$!
 	sleep 1
 	if ! kill -0 $pid >/dev/null 2>&1; then
