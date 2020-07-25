@@ -170,7 +170,7 @@ Also create a data directory for use by this account:
 
 #### Static alsa configuration file
 
-To simplify the task of specifying the configuration of a dmix wrapper for bluealsa, and to guard against unnecessary audio format conversions, we install a file into the alsa configuration directory that defines parameterized pcm nodes. 
+To simplify the task of specifying the configuration of a dmix wrapper for bluealsa, and to guard against unnecessary audio format conversions, we install a file that defines parameterized pcm nodes into the alsa configuration directory. 
 
 For alsa versions 1.1.7 and later, this file should be saved as:
 
