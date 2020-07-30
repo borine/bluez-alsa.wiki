@@ -315,6 +315,8 @@ ctl.bmix {
 </var/lib/bmix/bmix.conf>
 ```
 
+**Download the file [21-bmix.conf](files/Using-bluealsa-with-dmix/21-bmix.conf)**
+
 This file should be owned by root, with permissions `644` (ie readable by all users, writable only by root)
 
 #### Dynamic alsa configuration file
@@ -349,6 +351,8 @@ The bmix daemon needs to exchange messages via d-bus to both `org.bluealsa` and 
 
 </busconfig>
 ```
+
+**Download the file [bmix.conf](files/Using-bluealsa-with-dmix/bmix.conf)**
 
 D-Bus will need to re-load its configuration before this new policy will become effective. For systems using systemd, this can be achieved by:
 
@@ -691,6 +695,8 @@ do
 done  <&$FD
 ```
 
+**Download the file [bmixd.bash](files/Using-bluealsa-with-dmix/bmixd.bash)**
+
 The daemon should _*not*_ be run as root, as that might present a security risk. Run it as user "bmix" in group "audio" as described in the "Service account" section above.
 
 There are no command-line arguments, but some properties can be modified by setting evironment variables:
@@ -752,6 +758,8 @@ Group=audio
 [Install]
 WantedBy=bluetooth.target
 ```
+
+**Download the file [bmix.service](files/Using-bluealsa-with-dmix/bmix.service)**
 
 To use any of the supported environment variables, create a file
 ```
