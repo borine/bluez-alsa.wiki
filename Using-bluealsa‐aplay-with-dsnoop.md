@@ -187,7 +187,7 @@ pcm.bluealsa-aplay {
 }
 ```
 
-**Download the file [22-bluealsa-aplay.conf](files/Using-bluealsa%u2010aplay-with-dsnoop/22-bluealsa-aplay.conf)**
+**Download the file [22-bluealsa-aplay.conf](files/Using-bluealsa-aplay-with-dsnoop/22-bluealsa-aplay.conf)**
 
 ### bluealsa-aplay
 
