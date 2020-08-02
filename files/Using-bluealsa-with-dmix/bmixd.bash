@@ -165,7 +165,7 @@ launch_alsaloop() {
 }
 
 create_alsa_config() {
-	# arg1 device id 
+	# arg1 device id
 	# arg2 device alias
 	# arg3 profile
 	# arg4 channels
@@ -251,7 +251,7 @@ update_default() {
 # get list of connected devices
 get_devices() {
 	dbus-send --print-reply --system --dest=org.bluealsa \
-		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | gawk "$awk_parse_dbus_message" 
+		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | gawk "$awk_parse_dbus_message"
 }
 
 handle_device_added_event() {
@@ -308,7 +308,7 @@ dbus-monitor --system "type='signal',sender='org.bluealsa',interface='org.blueal
 add_initial_devices
 
 # now listen for dbus signals
-while read 
+while read
 do
 	case "$REPLY" in
 		PCMAdded*)

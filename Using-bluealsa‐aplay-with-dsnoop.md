@@ -3,7 +3,7 @@
 ## Introduction
 
 A bluealsa PCM permits only one process to capture from it at a time. For hardware sound cards ALSA provides a plugin, `dsnoop`, that permits multiple processes to open a single capture PCM simultaneously. Unfortunately no such plugin exists for software PCMs such as bluealsa. We must find an indirect method, introducing a virtual hardware device as a proxy for bluealsa. This is analogous to the `dmix` playback issue which is discussed in another wiki article here: [Using bluealsa with dmix](Using-bluealsa-with-dmix); and we can use that same ALSA Loopback virtual sound card as the proxy for capture. See that article for an introduction to the Loopback card if you are not already familiar with it.
- 
+
 In this article, we describe a method that uses `bluealsa-aplay` to perform the bluealsa capture and to feed the stream to a Loopback PCM; applications can then capture from the Loopback using `dsnoop`.
 
 ## Method

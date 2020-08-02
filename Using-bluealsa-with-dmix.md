@@ -11,7 +11,7 @@ So it is not possible to configure bluealsa as a backend device for dmix. We are
 
 This wiki article describes one way that bluealsa can be used with the ALSA Loopback device and the dmix plugin to achieve mixing of multiple audio streams into a single bluealsa playback PCM.
 
-__*Important note: this solution requires bluealsa release 2.2.0 or later: earlier versions are not compatible with `alsaloop`*__
+__*Important note: this solution requires bluealsa release 3.0.0 or later: earlier versions are not compatible with `alsaloop`*__
 
 ## Overview
 
@@ -35,8 +35,8 @@ aplay -D hw:Loopback --dump-hw-params /dev/zero
 The Loopback device will adopt the configuration negotiated with the first application to connect, which can be either the playback or the capture device, and the second application must accept that configuration. For that reason, it is common to use Loopback in combination with the `plug` plugin on the second connection. So for example, format conversion can be achieved if we connect the capture side first with the desired output format, then connect the playback side through plug:
 ```
 arecord -f float_le -c 2 -r 8000 -D hw:Loopback,1 capture.wav &
-aplay -D plughw:Loopback,0 /usr/share/sounds/alsa/Front_Center.wav 
-``` 
+aplay -D plughw:Loopback,0 /usr/share/sounds/alsa/Front_Center.wav
+```
 The source file is mono, S16_LE, sampled at 48000 Hz; the captured file will be stereo FLOAT_LE sampled at 8000Hz.
 
 [ Note that you will have to kill the arecord process after running the example above, because the Loopback will not close its output device when the input application disconnects. ]
@@ -114,7 +114,7 @@ That creates a PCM called "loopback0" which wraps `hw:Loopback,0,0`. If used in 
 3. play the music
 
    `aplay -D loopback0 music.wav`
- 
+
 The above example alsa configuration is very basic; for more information on the dmix plugin, and other official ALSA plugins, see here: https://www.alsa-project.org/alsa-doc/alsa-lib/pcm_plugins.html
 
 
@@ -170,7 +170,7 @@ Also create a data directory for use by this account:
 
 #### Static alsa configuration file
 
-To simplify the task of specifying the configuration of a dmix wrapper for bluealsa, and to guard against unnecessary audio format conversions, we install a file that defines parameterized pcm nodes into the alsa configuration directory. 
+To simplify the task of specifying the configuration of a dmix wrapper for bluealsa, and to guard against unnecessary audio format conversions, we install a file that defines parameterized pcm nodes into the alsa configuration directory.
 
 For alsa versions 1.1.7 and later, this file should be saved as:
 
@@ -536,7 +536,7 @@ launch_alsaloop() {
 }
 
 create_alsa_config() {
-	# arg1 device id 
+	# arg1 device id
 	# arg2 device alias
 	# arg3 profile
 	# arg4 channels
@@ -622,7 +622,7 @@ update_default() {
 # get list of connected devices
 get_devices() {
 	dbus-send --print-reply --system --dest=org.bluealsa \
-		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | gawk "$awk_parse_dbus_message" 
+		/org/bluealsa org.bluealsa.Manager1.GetPCMs 2>/dev/null | gawk "$awk_parse_dbus_message"
 }
 
 handle_device_added_event() {
@@ -679,7 +679,7 @@ dbus-monitor --system "type='signal',sender='org.bluealsa',interface='org.blueal
 add_initial_devices
 
 # now listen for dbus signals
-while read 
+while read
 do
 	case "$REPLY" in
 		PCMAdded*)
