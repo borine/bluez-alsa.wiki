@@ -39,7 +39,7 @@ pcm.bt-headset {
 
 As a convenience for users, the bluez-alsa project also provides an ALSA configuration file which defines a parameterized pcm device named "bluealsa".
 
-`pcm.bluealsa` is of type plug, so that it automatically converts the audio stream from/to the format required by the bluetooth device. If you compare the `bluealsa` plugin type with the `hw` plugin type, then `pcm.bluealsa` is analogous to `pcm.plughw`. You can see the bluealsa ALSA configuration file here: [20-bluealsa.conf](.https://github.com/Arkq/bluez-alsa/blob/master/src/asound/20-bluealsa.conf)
+`pcm.bluealsa` is of type plug, so that it automatically converts the audio stream from/to the format required by the bluetooth device. If you compare the `bluealsa` plugin type with the `hw` plugin type, then `pcm.bluealsa` is analogous to `pcm.plughw`. You can see the bluealsa ALSA configuration file here: [20-bluealsa.conf](https://github.com/Arkq/bluez-alsa/blob/master/src/asound/20-bluealsa.conf)
 
 The `pcm.bluealsa` arguments map to the bluealsa plugin parameters as follows:
 
