@@ -1,6 +1,5 @@
-# Using the bluealsa ALSA PCM plugin
 
-## Defining bluealsa PCMs
+# Defining bluealsa PCMs
 
 The bluealsa PCM plugin communicates directly with the bluealsa service. It is a raw communication without any conversions. To use it, create an ALSA configuration node defining a pcm with type `bluealsa`. [See below for a predefined parameterized pcm, also called "bluealsa", that can avoid the need for writing ALSA configurations.]
 
@@ -35,7 +34,7 @@ pcm.bt-headset {
 }
 ``` 
 
-## The pre-defined "bluealsa" pcm
+# The pre-defined "bluealsa" pcm
 
 As a convenience for users, the bluez-alsa project also provides an ALSA configuration file which defines a parameterized pcm device named "bluealsa".
 
