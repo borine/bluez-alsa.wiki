@@ -1,7 +1,6 @@
-
 # Defining bluealsa PCMs
 
-The bluealsa PCM plugin communicates directly with the bluealsa service. It is a raw communication without any conversions. To use it, create an ALSA configuration node defining a pcm with type `bluealsa`. [See below for a predefined parameterized pcm, also called "bluealsa", that can avoid the need for writing ALSA configurations.]
+The bluealsa ALSA pcm plugin communicates directly with the bluealsa service. It is a raw communication without any conversions. To use it, create an ALSA configuration node defining a pcm with type `bluealsa`. [See below for a predefined parameterized pcm, also called "bluealsa", that can avoid the need for writing ALSA configurations.](#the-pre-defined-bluealsa-pcm)
 
 The configuration node has the following fields:
 
