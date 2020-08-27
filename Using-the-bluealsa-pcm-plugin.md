@@ -14,7 +14,11 @@ pcm.name {
 }
 ```
 
-The `device` and `profile` fields must be specified so that the plugin can select the correct bluetooth transport.
+The `device` and `profile` fields must be specified so that the plugin can select the correct bluetooth transport; `delay` and `service` are optional.
+
+The value for `device` must be an actual bluetooth MAC address, device names and aliases are not valid.
+
+Use `profile "a2dp"` for A2DP streams, and `profile "sco"` for HSP or HFP streams.
 
 The `delay` option specifies a number of frames to be added to the delay value reported by the plugin to the application. This is necessary because the bluetooth audio profiles (A2DP, HFP, HSP) do not report the delay (latency) from the time a frame is sent to the bluetooth controller to the time it is actually played out by the loudspeaker (or vice-versa for capture streams from microphones). The user must determine this delay by experience; it is only necessary when trying to synchronize the sound, for example with a video or another sound system.
 
@@ -63,7 +67,11 @@ The pre-defined configuration also provides values for all the defaults in the a
 bluealsa:DEV=00:11:22:33:44:55
 ```
 
-ALSA permits arguments to be given as positional parameters as an alternative to explicitly naming them. **Note when using positional parameters it is important that the values are given in the correct sequence.**. Hence we could also write our example as:
+ALSA permits arguments to be given as positional parameters as an alternative to explicitly naming them. **When using positional parameters it is important that the values are given in the correct sequence - DEV,PROFILE,DELAY,SRV**.
+
+> *Note - before bluez-alsa release 3.0.0, the sequence of the arguments was SRV,DEV,PROFILE,DELAY so the following positional parameter examples will not work with releases 2.1.0 and earlier.*
+
+Using positional parameters, we could also write our example as:
 
 ```
 bluealsa:00:11:22:33:44:55,a2dp,20000,org.bluealsa
