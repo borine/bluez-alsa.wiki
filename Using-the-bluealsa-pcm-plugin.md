@@ -40,7 +40,7 @@ aplay -D bt-headset music.wav
 
 # The pre-defined "bluealsa" pcm
 
-As a convenience for users, the bluez-alsa project also installs an ALSA configuration file which defines a parameterized pcm device named "bluealsa".
+As a convenience for users, the bluez-alsa project also installs a global ALSA configuration file which defines a parameterized pcm device named "bluealsa".
 
 `pcm.bluealsa` is of type plug, so that it automatically converts the audio stream from/to the format required by the bluetooth device. If we compare the `bluealsa` plugin type with the `hw` plugin type, then `pcm.bluealsa` is analogous to `pcm.plughw`. You can see the bluealsa ALSA configuration file here: [20-bluealsa.conf](https://github.com/Arkq/bluez-alsa/blob/master/src/asound/20-bluealsa.conf)
 
@@ -63,20 +63,22 @@ The pre-defined configuration also provides values for all the defaults in the a
 bluealsa:DEV=00:11:22:33:44:55
 ```
 
-ALSA permits arguments to be given as positional parameters as an alternative to explicitly naming them. Hence we could also write our example as:
+ALSA permits arguments to be given as positional parameters as an alternative to explicitly naming them. **Note when using positional parameters it is important that the values are given in the correct sequence.**. Hence we could also write our example as:
+
 ```
 bluealsa:00:11:22:33:44:55,a2dp,20000,org.bluealsa
 ```
+
 or, taking advantage of the default definitions again:
+
 ```
 bluealsa:00:11:22:33:44:55
 ```
+
 So, without needing to create a `~/asoundrc` file at all, we can send audio to the same headset as in the example above with:
 ```sh
 aplay -D bluealsa:00:11:22:33:44:55 music.wav
 ```
-
-**Note when using positional parameters it is important that the values are given in the correct sequence.**
 
 The defaults can be overridden by defining the ones you want to change in your own configuration (e.g in `~/.asoundrc.conf`) for example:
 
