@@ -27,18 +27,8 @@ Output the version number and exit.
 
 **-B**, **--dbus**=*NAME*  
 BlueALSA D-Bus service name suffix. Without this option, **bluealsa**
-registers itself as an “org.bluealsa” D-Bus service.
-
-On systems with more than one HCI device, this option can be used
-together with the **--device**=*hciX* and **--profile**=*NAME* options
-to expose different profiles on different HCI devices. A system with
-three HCI devices might (for example) use *hci0* for an A2DP sink
-service named “org.bluealsa.sink” and both *hci1* and *hci2* for an A2DP
-source service named “org.bluealsa.source”. Such a setup might be
-created as follows:
-
-    bluealsa -B sink -i hci0 -p a2dp-sink &
-    bluealsa -B source -i hci1 -i hci2 -p a2dp-source &
+registers itself as an “org.bluealsa” D-Bus service. For more
+information see the EXAMPLE below.
 
 **-S**, **--syslog**  
 Send output to system logger (**syslogd**(8)). By default, system output
@@ -156,12 +146,28 @@ Specifies encoder quality, where *NB* can be one of:
     (**default**)
 -   **2** - mobile quality (44.1 kHz: 303 kbps, 48 kHz: 330 kbps)
 
-COPYRIGHT
-=========
+EXAMPLE
+=======
 
-Copyright (c) 2016-2020 Arkadiusz Bokowy.
+On systems with more than one HCI device, it is possible to expose
+different profiles on different HCI devices. A system with three HCI
+devices might (for example) use *hci0* for an A2DP sink service named
+“org.bluealsa.sink” and both *hci1* and *hci2* for an A2DP source
+service named “org.bluealsa.source”. Such a setup might be created as
+follows:
 
-The bluez-alsa project is licensed under the terms of the MIT license.
+        bluealsa -B sink -i hci0 -p a2dp-sink &
+        bluealsa -B source -i hci1 -i hci2 -p a2dp-source &
+
+Setup like this will also require a change to the D-Bus configuration
+file in order to allow connection with suffixed BlueALSA service. Please
+add following lines to the BlueALSA D-Bus policy
+(**/etc/dbus-1/system.d/bluealsa.conf**):
+
+        ...
+        <allow send_destination="org.bluealsa.sink" />
+        <allow send_destination="org.bluealsa.source" />
+        ...
 
 SEE ALSO
 ========
@@ -169,3 +175,10 @@ SEE ALSO
 **bluetoothd**(8), **bluealsa-aplay**(1), **bluealsa-rfcomm**(1)
 
 Project web site at https://github.com/Arkq/bluez-alsa
+
+COPYRIGHT
+=========
+
+Copyright (c) 2016-2020 Arkadiusz Bokowy.
+
+The bluez-alsa project is licensed under the terms of the MIT license.
