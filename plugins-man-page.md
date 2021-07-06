@@ -6,7 +6,7 @@ Bluetooth Audio ALSA Plugins
 ----------------------------
 
 :Date: June 2021
-:Manual section: 8
+:Manual section: 7
 :Manual group: System Manager's Manual
 :Version: $VERSION$
 
