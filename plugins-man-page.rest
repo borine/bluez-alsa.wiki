@@ -46,7 +46,7 @@ FILES
 
 /usr/share/bluealsa/alsa-dynamic.conf
     BlueALSA dynamic device configuration file
-    ALSA global configuration, defines hooks to update the ALSA configuration as devices connect or disconnect. Must be included in the ALSA global configuration to take effect - see ALSA_CONFIG_PATH_ environment variable below.
+    ALSA global configuration, defines hooks to update the ALSA configuration as devices connect or disconnect. Must be included in the ALSA global configuration to take effect - see ALSA_CONFIG_PATH in ENVIRONMENT_ below.
 
 ENVIRONMENT
 ===========
@@ -61,21 +61,29 @@ EXAMPLES
 
 Possibly the most common use-case of BlueALSA is to connect one bluetooth A2DP speaker (or headphones) and send audio to it from an ALSA application. A default BlueALSA installation allows you to do this by simply using an ALSA device called bluealsa. For example:
 
-aplay -D bluealsa music.wav
+::
+
+    aplay -D bluealsa music.wav
 
 or
 
-vlc --alsa-audio-device=bluealsa
+::
+
+    vlc --alsa-audio-device=bluealsa
 
 Similarly, if you have one 'phone connected with A2DP profile, you can record from it with:
 
-arecord -D bluealsa -f s16_le -c 2 -r 48000 recording.wav
+::
+
+    arecord -D bluealsa -f s16_le -c 2 -r 48000 recording.wav
 
 The need to specify an audio format is a requirement of arecord, otherwise it will convert the stream to mono, 8-bit samples at 8000Hz.
 
 To use the last connected HFP/HSP device, you will need
 
-aplay -D bluealsa:PROFILE=sco music.wav
+::
+
+    aplay -D bluealsa:PROFILE=sco music.wav
 
 and similarly for capture.
 
