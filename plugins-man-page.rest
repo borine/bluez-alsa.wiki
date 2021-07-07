@@ -18,10 +18,13 @@ bluealsa-plugins - use of the BlueALSA PCM and CTL ALSA plugins
 DESCRIPTION
 ===========
 
-BlueALSA allows applications using the ALSA alsa-lib API to access bluetooth audio devices using the same interface as is used for hardware soundcards. Users of those applications can then use bluetooth speakers, headphones, headsets and hands-free devices much as if they were local devices. This integration is achieved by 2 ALSA plugins, one for PCM audio streams and one for CTL volume controls.
+BlueALSA allows applications access to bluetooth audio devices using using the ALSA alsa-lib API. Users of those applications can then use bluetooth speakers, headphones, headsets and hands-free devices much as if they were local devices. This integration is achieved by 2 ALSA plugins, one for PCM audio streams and one for CTL volume controls.
 
 USAGE
 =====
+
+
+
 
 Possibly the most common use-case of BlueALSA is to connect one bluetooth A2DP speaker (or headphones) and send audio to it from an ALSA application. A default BlueALSA installation allows you to do this by simply using an ALSA device called bluealsa. For example:
 
