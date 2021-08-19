@@ -1,1 +1,1 @@
-empty sidebar
+This is a public wiki. Please help improve it by contributing your own ideas.
