@@ -30,7 +30,7 @@ it in its F6 menu - the user will have to type out "bluealsa" in the "enter
 device name..." box.
 
 Although this default mode works well with `alsamixer`, there are some
-limitations that make it unsuitable for all applications. In particular:
+limitations that may make it unsuitable for some applications. In particular:
 
 - If alias names are not unique then the index number associated with each is
   not easily predictable in advance so it can be difficult to programmatically
@@ -47,11 +47,11 @@ limitations that make it unsuitable for all applications. In particular:
 > *Note: single device mixer support is in the current bluez-alsa source
 code but not yet in any releases.*
 
-The BlueALSA CTL implements an alternative mode that presents controls only for
-one specified device. In this case the control names are simply the profile type
-of the controlled PCM ('A2DP' or 'SCO') or the word "Battery". There is never
-any need for index suffixes or device alias. Immediately this overcomes the two
-main issues of the default mode.
+The BlueALSA CTL also implements an alternative mode that presents controls only
+for one specified device. In this case the control names are simply the profile
+type of the controlled PCM ('A2DP' or 'SCO') or the word "Battery". There is
+never any need for index suffixes or device alias. Immediately this overcomes
+the two main issues of the default mode.
 
 Single device mode is achieved by adding the device bluetooth address to the
 ALSA device id, for example:
@@ -80,7 +80,7 @@ given device address. The value for `device` must be an actual bluetooth MAC
 address, device names and aliases are not valid. The "special" address
 `00:00:00:00:00:00` can be used here to select the most recently connected
 device. Without this option, or if given the special address
-"FF:FF:FF:FF:FF:FF", the created mixer shows all connected bluetooth audio
+`FF:FF:FF:FF:FF:FF`, the created mixer shows all connected bluetooth audio
 devices.
 
 The `battery` option causes the plugin to include a (read-only) battery level
