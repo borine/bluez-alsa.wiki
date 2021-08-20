@@ -1,8 +1,7 @@
 # Introduction
 
-The BlueALSA ALSA CTL plugin can be used to define
-ALSA CTLs (mixer devices) in your own configuration file (e.g. ~/.asoundrc),
-or you can use the
+The BlueALSA ALSA CTL plugin can be used to define ALSA CTLs (mixer devices)
+in your own configuration file (e.g. ~/.asoundrc), or you can use the
 pre-defined configuration that is included in the bluez-alsa project. This
 wiki article gives an overview of both approaches.
 
@@ -20,7 +19,7 @@ When a device connects, the mixer will create new controls for it, and when a
 device disconnects, the mixer will remove its controls. `alsamixer` will show
 these changes dynamically.
 
-In this mode, control names are constructed by concatenating the device
+In this mode, control names are constructed by combining the device
 bluetooth alias with either the profile type ('A2DP' or 'SCO') of the controlled
 PCM or the word "Battery" for battery level indicators. If two or more connected
 devices have the same alias then an index number is added to the name to make it
@@ -34,8 +33,8 @@ Although this default mode works well with `alsamixer`, there are some
 limitations that make it unsuitable for all applications. In particular:
 
 - If alias names are not unique then the index number associated with each is
-  not easily predictable in advance so it can be difficult to programatically
-  map a PCM to its volume control
+  not easily predictable in advance so it can be difficult to programmatically
+  associate a PCM with its volume control.
 - A consequence of the alsa-lib implementation of controls is that when one 
   bluetooth device connects or disconnects it is necessary to remove all
   controls from all devices in the mixer and create a new set. This invalidates
@@ -49,17 +48,16 @@ limitations that make it unsuitable for all applications. In particular:
 code but not yet in any releases.*
 
 The BlueALSA CTL implements an alternative mode that presents controls only for
-one specific device. In this case the control names are simply the profile type
-of the controlled PCM or the word "Battery". There is never any need for index
-suffixes or device alias. Immediately this overcomes the two main issues of the
-default mode.
+one specified device. In this case the control names are simply the profile type
+of the controlled PCM ('A2DP' or 'SCO') or the word "Battery". There is never
+any need for index suffixes or device alias. Immediately this overcomes the two
+main issues of the default mode.
 
 Single device mode is achieved by adding the device bluetooth address to the
 ALSA device id, for example:
 ```shell
 alsamixer -D bluealsa:00:11:22:33:44:55
 ```
-
 
 # Defining BlueALSA mixers in the ALSA configuration
 
@@ -70,7 +68,7 @@ type `bluealsa`. The configuration node has the following fields:
 ctl.name {
     type bluealsa       # Bluetooth PCM
     [device STR]        # Device address in format XX:XX:XX:XX:XX:XX
-    [battery STR]       # Include battery level indicator (yes/no)
+    [battery STR]       # Include battery level indicator ("yes"/"no")
     [service STR]       # D-Bus name of bluealsa service (default org.bluealsa)
 }
 ```
@@ -119,9 +117,10 @@ ctl.bt-headphones {
 }
 ```
 
-This creates a mixer device called "bt-headphones" and can be particularly
-useful if you have also created a PCM device called "bt-headphones". See the
-wiki page
+This creates a mixer device called "bt-headphones" with controls only for
+the device with address 00:11:22:33:44:55, and can be particularly
+useful if you have also created a PCM device called "bt-headphones".
+See the wiki page
 [Using the bluealsa ALSA pcm plugin](Using-the-bluealsa-ALSA-pcm-plugin)
 for more information on defining PCM devices.
 
@@ -145,10 +144,10 @@ You can see the BlueALSA ALSA configuration file here:
 
 The `ctl.bluealsa` arguments map to the bluealsa plugin parameters as follows:
 
-| plugin parameter | pcm.bluealsa argument name | default name | default value |
+| plugin parameter | ctl.bluealsa argument name | default name | default value |
 |------------------|----------------------------|--------------|---------------|
 | device | DEV | defaults.bluealsa.mixer | "FF:FF:FF:FF:FF:FF" |
-| battery | BATTTERY | defaults.bluealsa.bettery | "yes" |
+| battery | BATTTERY | defaults.bluealsa.battery | "yes" |
 | service | SRV | defaults.bluealsa.service | "org.bluealsa" |
 
 You can refer to a BlueALSA CTL without needing to create a configuration in
