@@ -70,8 +70,8 @@ type `bluealsa`. The configuration node has the following fields:
 ctl.name {
     type bluealsa       # Bluetooth PCM
     [device STR]        # Device address in format XX:XX:XX:XX:XX:XX
-	[battery STR]       # Include battery level indicator (yes/no)
-	[service STR]       #    
+    [battery STR]       # Include battery level indicator (yes/no)
+    [service STR]       # D-Bus name of bluealsa service (default org.bluealsa)
 }
 ```
 
@@ -81,7 +81,9 @@ The `device` option causes the plugin to create a single device mixer for the
 given device address. The value for `device` must be an actual bluetooth MAC
 address, device names and aliases are not valid. The "special" address
 `00:00:00:00:00:00` can be used here to select the most recently connected
-device.
+device. Without this option, or if given the special address
+"FF:FF:FF:FF:FF:FF", the created mixer shows all connected bluetooth audio
+devices.
 
 The `battery` option causes the plugin to include a (read-only) battery level
 indicator, provided the device supports this. If the value is "yes" then the
@@ -90,7 +92,6 @@ battery indicator is enabled, any other value disables it.
 The `service` option specifies the D-Bus name used by the bluealsa service. It
 defaults to "org.bluealsa", which is the default used by the server, so only
 needs to be specified in special cases.
-
 
 For example, to create a mixer called "mybluemixer":
 ```
@@ -118,7 +119,7 @@ ctl.bt-headphones {
 }
 ```
 
-This will reate a mixer device called "bt-headphones" and can be particularly
+This creates a mixer device called "bt-headphones" and can be particularly
 useful if you have also created a PCM device called "bt-headphones". See the
 wiki page
 [Using the bluealsa ALSA pcm plugin](Using-the-bluealsa-ALSA-pcm-plugin)
@@ -136,3 +137,72 @@ next section), so __should not be used as a name for your own CTL devices__ as
 doing so will most likely have unexpected or undesirable results.*
 
 # The Predefined "bluealsa" CTL
+
+As a convenience for users, the bluez-alsa project also installs a global ALSA
+configuration file which defines a parameterized CTL device named "bluealsa".
+You can see the BlueALSA ALSA configuration file here:
+[20-bluealsa.conf](https://github.com/Arkq/bluez-alsa/blob/master/src/asound/20-bluealsa.conf)
+
+The `ctl.bluealsa` arguments map to the bluealsa plugin parameters as follows:
+
+| plugin parameter | pcm.bluealsa argument name | default name | default value |
+|------------------|----------------------------|--------------|---------------|
+| device | DEV | defaults.bluealsa.mixer | "FF:FF:FF:FF:FF:FF" |
+| battery | BATTTERY | defaults.bluealsa.bettery | "yes" |
+| service | SRV | defaults.bluealsa.service | "org.bluealsa" |
+
+You can refer to a BlueALSA CTL without needing to create a configuration in
+ `~/.asoundrc` with:
+```
+bluealsa:DEV=00:11:22:33:44:55,BATTERY=yes,SRV=org.bluealsa
+```
+
+The pre-defined configuration also provides values for all the defaults in the
+above table, so the above example could more simply be written as
+```
+bluealsa:DEV=00:11:22:33:44:55
+```
+
+The default value for device is "FF:FF:FF:FF:FF:FF" which selects all
+connected devices.
+
+ALSA permits arguments to be given as positional parameters as an alternative
+to explicitly naming them. **When using positional parameters it is important
+that the values are given in the correct sequence - DEV,BATTERY,SRV**.
+
+> *Note - before bluez-alsa release 3.0.0, the sequence of the arguments was
+SRV,BATTERY so the following positional parameter examples will not
+work with releases 2.1.0 and earlier.*
+
+> ... and the argument DEV did not exist until after release 3.1.0
+
+Using positional parameters, we could also write our example as:
+
+```
+bluealsa:00:11:22:33:44:55,yes,org.bluealsa
+```
+
+or, taking advantage of the default definitions again:
+
+```
+bluealsa:00:11:22:33:44:55
+```
+
+So, without needing to create a `~/asoundrc` file at all, we can display a mixer
+for the same headphones as in the example above with:
+```shell
+alsamixer -D bluealsa:00:11:22:33:44:55
+```
+
+The defaults can be overridden by defining the ones you want to change in your
+own configuration (e.g in `~/.asoundrc.conf`) for example:
+
+```
+defaults.bluealsa.mixer "00:11:22:33:44:55"
+defaults.bluealsa.battery "no"
+defaults.bluealsa.service "org.bluealsa"
+```
+
+# References
+
+- ALSA configuration file syntax https://www.alsa-project.org/alsa-doc/alsa-lib/conf.html
