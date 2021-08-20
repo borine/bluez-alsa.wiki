@@ -15,6 +15,11 @@ terminal window. To start `alsamixer` with the default BlueALSA mixer, use
 ```shell
 alsamixer -D bluealsa
 ```
+
+When a device connects, the mixer will create new controls for it, and when a 
+device disconnects, the mixer will remove its controls. `alsamixer` will show
+these changes dynamically.
+
 In this mode, control names are constructed by concatenating the device
 bluetooth alias with either the profile type ('A2DP' or 'SCO') of the controlled
 PCM or the word "Battery" for battery level indicators. If two or more connected
@@ -40,10 +45,94 @@ limitations that make it unsuitable for all applications. In particular:
 
 # Single device mixers
 
+> *Note: single device mixer support is in the current bluez-alsa source
+code but not yet in any releases.*
+
 The BlueALSA CTL implements an alternative mode that presents controls only for
 one specific device. In this case the control names are simply the profile type
 of the controlled PCM or the word "Battery". There is never any need for index
 suffixes or device alias. Immediately this overcomes the two main issues of the
 default mode.
 
+Single device mode is achieved by adding the device bluetooth address to the
+ALSA device id, for example:
+```shell
+alsamixer -D bluealsa:00:11:22:33:44:55
+```
 
+
+# Defining BlueALSA mixers in the ALSA configuration
+
+To define a BlueALSA mixer in your `~/.asoundrc` file, create a `ctl` node of
+type `bluealsa`. The configuration node has the following fields:
+
+```
+ctl.name {
+    type bluealsa       # Bluetooth PCM
+    [device STR]        # Device address in format XX:XX:XX:XX:XX:XX
+	[battery STR]       # Include battery level indicator (yes/no)
+	[service STR]       #    
+}
+```
+
+All the fields (except `type`) are optional.
+
+The `device` option causes the plugin to create a single device mixer for the
+given device address. The value for `device` must be an actual bluetooth MAC
+address, device names and aliases are not valid. The "special" address
+`00:00:00:00:00:00` can be used here to select the most recently connected
+device.
+
+The `battery` option causes the plugin to include a (read-only) battery level
+indicator, provided the device supports this. If the value is "yes" then the
+battery indicator is enabled, any other value disables it.
+
+The `service` option specifies the D-Bus name used by the bluealsa service. It
+defaults to "org.bluealsa", which is the default used by the server, so only
+needs to be specified in special cases.
+
+
+For example, to create a mixer called "mybluemixer":
+```
+ctl.mybluemixer {
+	type bluealsa
+}
+```
+
+That definition creates a mixer device called "mybluemixer" which includes
+volume controls for all connected devices. It does not include battery level
+indicators. To include battery indicators, use:
+```
+ctl.mybluemixer {
+	type bluealsa
+	battery "yes"
+}
+```
+
+To define a mixer name for a specific bluetooth audio device:
+```
+ctl.bt-headphones {
+	type bluealsa
+	device "00:11:22:33:44:55"
+	battery "yes"
+}
+```
+
+This will reate a mixer device called "bt-headphones" and can be particularly
+useful if you have also created a PCM device called "bt-headphones". See the
+wiki page
+[Using the bluealsa ALSA pcm plugin](Using-the-bluealsa-ALSA-pcm-plugin)
+for more information on defining PCM devices.
+
+With that definition in your `~/.asoundrc` file, you can then open a mixer for
+the headphones using:
+```shell
+alsamixer -D bt-headphones
+```
+
+> *A note on choosing a name for your CTL definition:
+> The name `ctl.bluealsa` is pre-defined by the bluez-alsa installation (see
+next section), so __should not be used as a name for your own CTL devices__ as
+doing so will most likely have unexpected or undesirable results.*
+
+# The Predefined "bluealsa" CTL
