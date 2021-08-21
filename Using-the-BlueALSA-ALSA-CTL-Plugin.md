@@ -147,7 +147,7 @@ The `ctl.bluealsa` arguments map to the bluealsa plugin parameters as follows:
 | plugin parameter | ctl.bluealsa argument name | default name | default value |
 |------------------|----------------------------|--------------|---------------|
 | device | DEV | defaults.bluealsa.mixer | "FF:FF:FF:FF:FF:FF" |
-| battery | BATTTERY | defaults.bluealsa.battery | "yes" |
+| battery | BATTERY | defaults.bluealsa.battery | "yes" |
 | service | SRV | defaults.bluealsa.service | "org.bluealsa" |
 
 You can refer to a BlueALSA CTL without needing to create a configuration in
