@@ -25,6 +25,14 @@ PCM or the word "Battery" for battery level indicators. If two or more connected
 devices have the same alias then an index number is added to the name to make it
 unique.
 
+> The bluetooth "alias" of a device is by default the same as its "name".
+> The name is a string defined by the device manufacturer and embedded in its
+firmware. Typically two identical devices will have identical names.
+> The "alias" is created by Bluez and stored locally on the host computer. So
+the alias can be changed using a tool such as `bluetoothctl` to make it unique
+if desired. As manufacturers tend to use long names for their devices the
+alias can also be useful to give a short "nickname" to a device.
+
 A BlueALSA CTL device has no associated soundcard, so `alsamixer` will not list
 it in its F6 menu - the user will have to type out "bluealsa" in the "enter
 device name..." box.
