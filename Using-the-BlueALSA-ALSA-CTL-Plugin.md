@@ -155,13 +155,13 @@ The `ctl.bluealsa` arguments map to the bluealsa plugin parameters as follows:
 | plugin parameter | ctl.bluealsa argument name | default name | default value |
 |------------------|----------------------------|--------------|---------------|
 | device | DEV | defaults.bluealsa.mixer | "FF:FF:FF:FF:FF:FF" |
-| battery | BATTERY | defaults.bluealsa.battery | "yes" |
+| battery | BAT | defaults.bluealsa.battery | "yes" |
 | service | SRV | defaults.bluealsa.service | "org.bluealsa" |
 
 You can refer to a BlueALSA CTL without needing to create a configuration in
  `~/.asoundrc` with:
 ```
-bluealsa:DEV=00:11:22:33:44:55,BATTERY=yes,SRV=org.bluealsa
+bluealsa:DEV=00:11:22:33:44:55,BAT=yes,SRV=org.bluealsa
 ```
 
 The pre-defined configuration also provides values for all the defaults in the
@@ -175,10 +175,10 @@ connected devices.
 
 ALSA permits arguments to be given as positional parameters as an alternative
 to explicitly naming them. **When using positional parameters it is important
-that the values are given in the correct sequence - DEV,BATTERY,SRV**.
+that the values are given in the correct sequence - DEV,BAT,SRV**.
 
 > *Note - before bluez-alsa release 3.0.0, the sequence of the arguments was
-SRV,BATTERY so the following positional parameter examples will not
+SRV,BAT so the following positional parameter examples will not
 work with releases 2.1.0 and earlier.*
 
 > ... and the argument DEV did not exist until after release 3.1.0
