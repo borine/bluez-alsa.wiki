@@ -40,8 +40,8 @@ device name..." box.
 Although this default mode works well with `alsamixer`, there are some
 limitations that may make it unsuitable for some applications. In particular:
 
-- If alias names are not unique then the index number associated with each is
-  not easily predictable in advance so it can be difficult to programmatically
+- If device aliases are not unique then the index number associated with each is
+  not easily predictable in advance; so it can be difficult to programmatically
   associate a PCM with its volume control.
 - A consequence of the alsa-lib implementation of controls is that when one 
   bluetooth device connects or disconnects it is necessary to remove all
@@ -61,11 +61,37 @@ type of the controlled PCM ('A2DP' or 'SCO') or the word "Battery". There is
 never any need for index suffixes or device alias. Immediately this overcomes
 the two main issues of the default mode.
 
-Single device mode is achieved by adding the device bluetooth address to the
-ALSA device id, for example:
+Single device mode is achieved by including the device bluetooth address as an
+argument to the ALSA device id, for example:
 ```shell
 alsamixer -D bluealsa:00:11:22:33:44:55
 ```
+
+A notable difference between single-device mode and the default mode is in
+the cases of the device not being connected when the mixer is opened, and when
+the device disconnects while the mixer is open. 
+
+For the default mode, the mixer will still open, even if no devices are
+connected, but will display no controls. In single device mode the open
+request will fail with an error message.
+
+Similarly, in default mode when a device disconnects the mixer remains open
+but removes the set of controls and creates a new control set without the 
+disconnected device. That new set will be empty if no devices remain. If the
+device then re-connects the mixer will again create a new set of controls with
+the newly connected device included.
+
+In single device mode when its device disconnects then the mixer will close. The
+`alsamixer` application will continue running with no associated device or
+controls, but will not automatically re-open the mixer if the device
+re-connects. The user can use `F6` to open a new device.
+
+As a special case, a single device mixer can be opened with the address
+`00:00:00:00:00:00`. This will create a mixer with controls for the most
+recently connected device *at the time the mixer is opened*. Once created, that
+mixer behaves the same as if it had been opened with the actual address of the
+device: it does not change to a new device if another is subsequently connected.
+ 
 
 # Defining BlueALSA mixers in the ALSA configuration
 
@@ -85,11 +111,11 @@ All the fields (except `type`) are optional.
 
 The `device` option causes the plugin to create a single device mixer for the
 given device address. The value for `device` must be an actual bluetooth MAC
-address, device names and aliases are not valid. The "special" address
-`00:00:00:00:00:00` can be used here to select the most recently connected
-device. Without this option, or if given the special address
-`FF:FF:FF:FF:FF:FF`, the created mixer shows all connected bluetooth audio
-devices.
+address, device names and aliases are not valid. Without this option, or if
+given the special address `FF:FF:FF:FF:FF:FF`, the created mixer is in
+default mode and shows all connected bluetooth audio devices. There is also
+another "special" address `00:00:00:00:00:00` which can be used here to select
+the most recently connected device in single-device mode.
 
 The `battery` option causes the plugin to include a (read-only) battery level
 indicator, provided the device supports this. If the value is "yes" then the
