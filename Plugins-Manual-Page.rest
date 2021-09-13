@@ -348,7 +348,8 @@ and similarly for capture.
 SEE ALSO
 ========
 
-``bluetoothd(8)``
+``bluealsa(8)``, ``bluetoothctl(1)``, ``bluetoothd(8)``
+
 
 Project web site
   https://github.com/Arkq/bluez-alsa
