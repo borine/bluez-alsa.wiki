@@ -43,3 +43,6 @@ defaults.bluealsa.description "%n %p (%c)
 Bluetooth Audio %s"
 ```
 Note the newline in this default.
+
+Unfortunately, the majority of existing applications assume that the PCM list is static and only read it once on start-up. Some (e.g. kodi) assume that PCMs are all from soundcards and so refresh the list only in response to a udev event when a card, e.g. USB soundcard, is plugged/unplugged.
+
