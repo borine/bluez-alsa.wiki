@@ -322,17 +322,18 @@ NOTES
 
 Some aspects of the ALSA architecture are specific to local hardware sound cards and are not available to external plugins. In particular for BlueALSA the following aspects are relevant:
 
-Direct Plugins
---------------
+1. Direct Plugins
+-----------------
 
 The alsa-lib "direct" plugins (dshare, dmix, dsnoop) are specific to the ``hw`` plugin type and cannot be used with any other type, including ``bluealsa``.
 
-Linux /proc interface
----------------------
+2. Linux /proc interface
+------------------------
 
 Some applications and scripts make use of the Linux kernel ``proc`` interface to access ALSA sound features. BlueALSA is implemented entirely in user space and so BlueALSA PCMs and CTLs do not appear in the kernel interface and will not be found by such programs and scripts.
 
- 
+3. Dynamic addition and removal of PCMs and CTL elements
+-------------------------------------------------------- 
 
 SEE ALSO
 ========
