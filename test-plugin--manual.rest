@@ -330,7 +330,9 @@ The alsa-lib "direct" plugins (dshare, dmix, dsnoop) are specific to the ``hw`` 
 Linux /proc interface
 ---------------------
 
+Some applications and scripts make use of the Linux kernel ``proc`` interface to access ALSA sound features. BlueALSA is implemented entirely in user space and so BlueALSA PCMs and CTLs do not appear in the kernel interface and will not be found by such programs and scripts.
 
+ 
 
 SEE ALSO
 ========
