@@ -1,5 +1,3 @@
 Welcome to my test bluez-alsa wiki!
 
-## Archive Pages
-[Test Plugin Manual](./|-Archive:-test1)
-
+Nothing to see here ... move along now !
