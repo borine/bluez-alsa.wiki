@@ -56,7 +56,7 @@ classDef bluealsa fill:#bbf,stroke:#333,stroke-width:4px,color:black;
 A[Bluetooth Adapter] <--> B((bluetoothd<br/>daemon))
 A <----> C((bluealsad daemon))
 B <-- dbus --> C
-C <--> D((ALSA MIDI<br/>sequencer))
+C <--> D{{ALSA MIDI<br/>sequencer}}
 D <--> E([ALSA libasound])
 E <--> F((ALSA MIDI<br/>application))
 C <-- dbus --> G((bluealsa<br/>ALSA plug-ins))
@@ -67,17 +67,21 @@ J --> K([ALSA libasound])
 K --> L[Speakers]
 C <-- dbus --> M((bluealsactl))
 C <-- dbus --> N(("other D-Bus<br/>clients"))
+
 subgraph KEY
 direction LR
-Y(BlueALSA Components) ~~~ Z(External Components)
-style Y fill:#bbf,stroke:#bbf,stroke-width:0px
-style Z fill:#eee,stroke:#eee,stroke-width:0px
+Y(BlueALSA Components)
+Z(External Components)
+S[Hardware]
+T((Program))
+U([Library])
+V{{"Kernel<br/>Component"}}
 end
-
+Y ~~~ Z
+S ~~~ T ~~~ U ~~~ V
 L ~~~ KEY
-
-class A,B,D,E,F,H,I,K,L,N external;
-class C,G,J,M bluealsa;
+class A,B,D,E,F,H,I,K,L,N,Z external;
+class C,G,J,M,Y bluealsa;
 ```
 
 The heart of BlueALSA is the daemon `bluealsad` which interfaces with the BlueZ
