@@ -67,21 +67,8 @@ J --> K([ALSA libasound])
 K --> L[Speakers]
 C <-- dbus --> M((bluealsactl))
 C <-- dbus --> N(("other D-Bus<br/>clients"))
-
-subgraph KEY
-direction LR
-Y(BlueALSA Components)
-Z(External Components)
-S[Hardware]
-T((Program))
-U([Library])
-V{{"Kernel<br/>Component"}}
-end
-Y ~~~ Z
-S ~~~ T ~~~ U ~~~ V
-L ~~~ KEY
-class A,B,D,E,F,H,I,K,L,N,Z external;
-class C,G,J,M,Y bluealsa;
+class A,B,D,E,F,H,I,K,L,N, external;
+class C,G,J,M, bluealsa;
 ```
 
 The heart of BlueALSA is the daemon `bluealsad` which interfaces with the BlueZ
