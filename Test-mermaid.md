@@ -53,6 +53,20 @@ flowchart TD
 classDef external fill:#eee,stroke:#333,stroke-width:4px,color:black;
 classDef bluealsa fill:#bbf,stroke:#333,stroke-width:4px,color:black;
 
+A[Bluetooth Adapter] <--> B((bluetoothd<br/>daemon))
+A <----> C((bluealsad daemon))
+B <-- dbus --> C
+C <--> D((ALSA MIDI<br/>sequencer))
+D <--> E([ALSA libasound])
+E <--> F((ALSA MIDI<br/>application))
+C <-- dbus --> G((bluealsa<br/>ALSA plug-ins))
+G <--> H([ALSA libasound])
+H <--> I((ALSA<br/>applications))
+C <-- dbus --> J((bluealsa-aplay))
+J --> K([ALSA libasound])
+K --> L[Speakers]
+C <-- dbus --> M((bluealsactl))
+C <-- dbus --> N(("other D-Bus<br/>clients"))
 subgraph KEY
 direction LR
 Y(BlueALSA Components) ~~~ Z(External Components)
@@ -60,23 +74,10 @@ style Y fill:#bbf,stroke:#bbf,stroke-width:0px
 style Z fill:#eee,stroke:#eee,stroke-width:0px
 end
 
-A[Bluetooth Adapter] <--> B((bluetoothd<br/>daemon))
-A <--> C((bluealsad daemon))
-B <-- dbus --> C
-C <--> L((ALSA MIDI<br/>sequencer))
-C <-- dbus --> D((bluealsa-aplay))
-D --> E([ALSA libasound])
-E --> K[Speakers]
-C <-- dbus --> F((bluealsa<br/>ALSA plug-ins))
-F <--> H([ALSA libasound])
-H <--> I((ALSA<br/>applications))
-C <-- dbus --> G((bluealsactl))
-C <-- dbus --> J(("other D-Bus<br/>clients"))
-L <--> M([ALSA libasound])
-M <--> N((ALSA MIDI<br/>application))
-K ~~~~ KEY
-class A,B,E,H,I,J,K,L,M,N external;
-class C,D,F,G bluealsa;
+L ~~~ KEY
+
+class A,B,D,E,F,H,I,K,L,N external;
+class C,G,J,M bluealsa;
 ```
 
 The heart of BlueALSA is the daemon `bluealsad` which interfaces with the BlueZ
