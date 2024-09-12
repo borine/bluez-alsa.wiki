@@ -74,7 +74,7 @@ C <-- dbus --> G((bluealsactl))
 C <-- dbus --> J(("other D-Bus<br/>clients"))
 L <--> M([ALSA libasound])
 M <--> N((ALSA MIDI<br/>application))
-H ~~~~ KEY
+K ~~~~ KEY
 class A,B,E,H,I,J,K,L,M,N external;
 class C,D,F,G bluealsa;
 ```
