@@ -52,7 +52,6 @@ utilities. The basic context is shown in this diagram:
 flowchart TD
 classDef external fill:#eee,stroke:#333,stroke-width:4px,color:black;
 classDef bluealsa fill:#bbf,stroke:#333,stroke-width:4px,color:black;
-
 A[Bluetooth Adapter] <--> B((bluetoothd<br/>daemon))
 A <----> C((bluealsad daemon))
 B <-- dbus --> C
