@@ -62,4 +62,4 @@ make && sudo make install
    of the new message format and the method for enabling debug output with
    debug builds.
 
-[bluealsa-plugins(7)]: https://github.com/arkq/bluez-alsa/doc/bluealsa-plugins.7
+[bluealsa-plugins(7)]: https://github.com/arkq/bluez-alsa/doc/bluealsa-plugins.7.rst
