@@ -44,11 +44,13 @@ make && sudo make install
    can use the `bluealsactl` tool to enable software volume scaling for desired
    PCM.
 
-2. The `--sampling` option of the `bluealsactl codec` was renamed to `--rate`.
+1. The `--sampling` option of the `bluealsactl codec` was renamed to `--rate`.
 
-3. The `--mixer-name` option of `bluealsa-aplay` was renamed to `--mixer-control`.
+1. The `--mixer-name` option of `bluealsa-aplay` was renamed to `--mixer-control`.
 
-4. The `--profile-a2dp` and `--profile-sco` options of `bluealsa-aplay` were removed in favor of `--profile=TYPE`. The behavior of using A2DP profile by defualt was not changed.
+1. The `--profile-a2dp` and `--profile-sco` options of `bluealsa-aplay` were
+   removed in favor of `--profile=TYPE`. The behavior of using A2DP profile by
+   default was not changed.
 
 ## ALSA plugin logging changes
 
